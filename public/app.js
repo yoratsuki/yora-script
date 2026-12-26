@@ -1665,6 +1665,53 @@ CATATAN ADEGAN / PANEL PENTING:
     el.editor.addEventListener('keyup', onSelectionMaybeChanged);
     el.editor.addEventListener('mouseup', onSelectionMaybeChanged);
 
+    // Rapikan seleksi double-click (hapus spasi/whitespace ikut keblok di Chromium Windows)
+    const trimSelectionOffsets = (text, start, end) => {
+      if (typeof text !== 'string' || end <= start) return null;
+      let s = start;
+      let e = end;
+      while (s < e && /\s/.test(text[s])) s++;
+      while (e > s && /\s/.test(text[e - 1])) e--;
+      if (s === e || (s === start && e === end)) return null;
+      return { start: s, end: e };
+    };
+
+    document.addEventListener('dblclick', ev => {
+      if (ev.button !== 0 || ev.detail !== 2) return;
+      const target = ev.target;
+      const isTextControl = target && (
+        target.tagName === 'TEXTAREA' ||
+        (target.tagName === 'INPUT' && /^(text|search|url|tel|password)$/i.test(target.type))
+      );
+
+      if (isTextControl) {
+        if (typeof target.selectionStart !== 'number' || typeof target.selectionEnd !== 'number') return;
+        const trimmed = trimSelectionOffsets(target.value, target.selectionStart, target.selectionEnd);
+        if (!trimmed) return;
+        const prevTop = target.scrollTop;
+        const prevLeft = target.scrollLeft;
+        const dir = target.selectionDirection || 'none';
+        target.setSelectionRange(trimmed.start, trimmed.end, dir);
+        target.scrollTop = prevTop;
+        target.scrollLeft = prevLeft;
+        if (target === el.editor) onSelectionMaybeChanged();
+        return;
+      }
+
+      const sel = window.getSelection ? window.getSelection() : null;
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+      const range = sel.getRangeAt(0);
+      if (range.startContainer !== range.endContainer || range.startContainer.nodeType !== Node.TEXT_NODE) return;
+      const text = range.startContainer.nodeValue || '';
+      const trimmed = trimSelectionOffsets(text, range.startOffset, range.endOffset);
+      if (!trimmed) return;
+      const nextRange = document.createRange();
+      nextRange.setStart(range.startContainer, trimmed.start);
+      nextRange.setEnd(range.startContainer, trimmed.end);
+      sel.removeAllRanges();
+      sel.addRange(nextRange);
+    });
+
     el.editor.addEventListener('keydown', e => {
       if (e.key === 'Tab') {
         e.preventDefault();
