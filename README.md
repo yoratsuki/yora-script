@@ -1,10 +1,10 @@
 <div align="center">
 
-# ✍️ Yora Script (v1.8.2)
+# ✍️ Yora Script (v1.8.3)
 
 **Editor naskah lokal ringan (zero-dependency Node.js) ala Windows 11 Notepad dengan penghitung durasi Voice Over, mode teleprompter, tab khusus Prompt, dan auto-save penuh — dibuat dengan tema navy (`#0B132B`) & cyan (`#38BDF8`).**
 
-![Version](https://img.shields.io/badge/version-v1.8.2-38BDF8?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-v1.8.3-38BDF8?style=for-the-badge)
 ![Runtime](https://img.shields.io/badge/Node.js-18+-10b981?style=for-the-badge&logo=node.js&logoColor=white)
 ![Zero Dependencies](https://img.shields.io/badge/dependencies-zero-0B132B?style=for-the-badge)
 ![License](https://img.shields.io/badge/license-MIT-f59e0b?style=for-the-badge)

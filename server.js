@@ -6,6 +6,7 @@ const os = require('os');
 const path = require('path');
 const { exec } = require('child_process');
 
+const APP_VERSION = '1.8.3';
 const PORT = 3459;
 const ROOT_DIR = __dirname;
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
@@ -353,7 +354,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/ping' && req.method === 'GET') {
-      return sendJSON(res, 200, { ok: true, app: 'Yora Script', version: '1.6' });
+      return sendJSON(res, 200, { ok: true, app: 'Yora Script', version: APP_VERSION });
     }
 
     if (pathname === '/api/config' && req.method === 'GET') {
@@ -606,5 +607,5 @@ server.on('error', err => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Yora Script v1.8.2.2 aktif di http://localhost:${PORT} (Lokasi: ${getNotesDir()})`);
+  console.log(`Yora Script v${APP_VERSION} aktif di http://localhost:${PORT} (Lokasi: ${getNotesDir()})`);
 });
