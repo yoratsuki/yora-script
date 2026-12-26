@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Yora Script</title>
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="stylesheet" href="style.css?v=182">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Tab Bar (Windows 11 Notepad style) -->
+    <header class="tab-bar">
+      <div class="tab-bar-left">
+        <button id="btnToggleSidebar" class="icon-btn" title="Buka/Tutup Sidebar (Ctrl+B)">☰</button>
+        <div class="brand-pill" title="Yora Script v1.8.1">
+          <span class="brand-dot"></span>
+          <span>YORA SCRIPT</span>
+          <small class="brand-ver">v1.8.2</small>
+        </div>
+        <button id="btnPromptTab" class="prompt-pin-tab" title="Tab Khusus Prompt (prth.txt)">
+          <span class="prompt-pin-icon">⚡</span>
+          <span id="promptPinLabel">Prompt</span>
+        </button>
+        <span class="tab-bar-sep" aria-hidden="true"></span>
+        <div id="tabsContainer" class="tabs-container"></div>
+        <button id="btnNewTab" class="new-tab-btn" title="Tab Baru Tanpa Judul (Ctrl+N)">＋</button>
+      </div>
+      <div class="tab-bar-right">
+        <button id="btnShutdown" class="icon-btn danger-btn" title="Simpan & Matikan Yora Script">⏻</button>
+      </div>
+    </header>
+
+    <!-- Main Body -->
+    <div class="main-body">
+      <!-- Collapsible Sidebar -->
+      <aside id="sidebar" class="sidebar">
+        <div class="sidebar-header">
+          <div class="location-bar">
+            <span id="locationLabel" class="location-label" title="Lokasi penyimpanan file">📁 Desktop</span>
+            <div class="location-actions">
+              <button id="btnOpenFolder" class="mini-icon-btn" title="Buka folder di Windows Explorer">📂</button>
+              <button id="btnChangeLocation" class="mini-icon-btn" title="Ganti folder penyimpanan">⚙</button>
+            </div>
+          </div>
+          <div class="search-box">
+            <span class="search-icon">⌕</span>
+            <input id="sidebarSearch" type="text" placeholder="Cari judul atau isi..." autocomplete="off">
+            <button id="btnClearSearch" class="clear-search-btn hidden" title="Bersihkan">×</button>
+          </div>
+        </div>
+
+        <div id="folderFilters" class="folder-filters"></div>
+
+        <div id="fileList" class="file-list"></div>
+
+        <div class="sidebar-footer">
+          <button id="btnNewFolder" class="sidebar-action-btn">+ Folder</button>
+          <button id="btnImportTxt" class="sidebar-action-btn">Buka File...</button>
+          <input id="fileImportInput" type="file" accept=".txt,.md,.html,.htm,.css,.js,.ts,.json,.xml,.svg,.csv,.log,.ini,.cfg,.yml,.yaml,.bat,.vbs,.ps1,.sh,.py,.sql,.srt,.vtt,.ass,text/*" multiple class="hidden">
+        </div>
+      </aside>
+
+      <!-- Workspace Area -->
+      <main class="workspace">
+        <!-- Slim Toolbar -->
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <button id="btnSaveAs" class="tool-btn accent-btn" title="Simpan tab langsung ke Desktop / folder aktif (Ctrl+Shift+S)">
+              💾 <span id="saveAsLabel">Simpan ke Desktop</span>
+            </button>
+            <button id="btnRenameFile" class="tool-btn hidden" title="Ganti nama / pindah folder">✎ Rename</button>
+
+            <div class="dropdown-wrap">
+              <button id="btnTemplateMenu" class="tool-btn" title="Sisipkan template cepat">⚡ Template ▾</button>
+              <div id="templateDropdown" class="dropdown-menu hidden">
+                <button class="dropdown-item" data-template="metadata">
+                  <strong>Metadata YouTube YORA</strong>
+                  <span>Judul, Thumbnail, Deskripsi, Playlist, Fair Use, Tags</span>
+                </button>
+                <button class="dropdown-item" data-template="shorts">
+                  <strong>Naskah Shorts (Ngenalin Cerita)</strong>
+                  <span>Target ≤ 60 detik + slot Judul Indo/Asli &amp; Thumbnail</span>
+                </button>
+                <button class="dropdown-item" data-template="kepikiran">
+                  <strong>Naskah Kepikiran Cerita</strong>
+                  <span>Target 3–8 menit + penutup Mata ne.</span>
+                </button>
+                <button class="dropdown-item" data-template="review">
+                  <strong>Naskah Review Bercerita</strong>
+                  <span>Struktur BAGIAN 1–4 + outline durasi per bagian</span>
+                </button>
+                <button class="dropdown-item" data-template="ide">
+                  <strong>Kartu Bank Ide Manga</strong>
+                  <span>Judul, Format, Status Progres, Premis &amp; Catatan</span>
+                </button>
+              </div>
+            </div>
+
+            <button id="btnToggleFind" class="tool-btn" title="Cari & Ganti (Ctrl+F)">🔍 Cari</button>
+          </div>
+
+          <div class="toolbar-right">
+            <div id="modeSwitch" class="mode-switch" role="group" aria-label="Mode tampilan">
+              <button class="mode-btn active" data-mode="write" title="Mode Tulis (Notepad)">Tulis</button>
+              <button class="mode-btn" data-mode="read" title="Mode Baca / Teleprompter (F9)">Baca</button>
+            </div>
+            <button id="btnFontMode" class="tool-btn" title="Ganti font Sans / Mono">Aa</button>
+            <button id="btnFontDown" class="tool-btn" title="Kecilkan font">A-</button>
+            <button id="btnFontUp" class="tool-btn" title="Besarkan font">A+</button>
+            <button id="btnCopyAll" class="tool-btn" title="Salin seluruh isi tab">📋 Copy</button>
+            <button id="btnExportTxt" class="tool-btn" title="Download file">⬇ Export</button>
+          </div>
+        </div>
+
+        <!-- Find & Replace Bar -->
+        <div id="findBar" class="find-bar hidden">
+          <input id="findInput" type="text" placeholder="Cari teks..." autocomplete="off">
+          <button id="btnFindCase" class="mini-btn" title="Cocokkan huruf besar/kecil (Case Sensitive)">Aa</button>
+          <span id="findCount" class="find-count">0/0</span>
+          <button id="btnFindPrev" class="mini-btn" title="Sebelumnya (Shift+Enter)">▲</button>
+          <button id="btnFindNext" class="mini-btn" title="Berikutnya (Enter)">▼</button>
+          <input id="replaceInput" type="text" placeholder="Ganti dengan..." autocomplete="off">
+          <button id="btnReplaceOne" class="mini-btn" title="Ganti kecocokan saat ini (Enter)">Ganti</button>
+          <button id="btnReplaceAll" class="mini-btn" title="Ganti semua kecocokan">Semua</button>
+          <button id="btnCloseFind" class="mini-btn" title="Tutup (Esc)">×</button>
+        </div>
+
+        <!-- Auto BAGIAN Outline Strip -->
+        <div id="outlineStrip" class="outline-strip hidden"></div>
+
+        <!-- Mode 1: Raw Notepad Editor -->
+        <div id="writeView" class="editor-view">
+          <div id="editorBackdrop" class="editor-backdrop hidden" aria-hidden="true"></div>
+          <textarea id="editor" class="editor-textarea" spellcheck="false" placeholder="Langsung ketik apa aja di sini... otomatis tersimpan walau belum dikasih nama file."></textarea>
+        </div>
+
+        <!-- Dedicated Interactive Prompt Workspace (khusus prth.txt) -->
+        <div id="promptView" class="prompt-view hidden">
+          <div class="prompt-view-head">
+            <div class="prompt-head-left">
+              <span class="prompt-head-title">⚡ Koleksi Prompt</span>
+              <span id="promptCountBadge" class="prompt-count-badge">0 prompt</span>
+              <span class="prompt-head-sub">Edit langsung di tiap kartu · otomatis tersimpan ke <code>prth.txt</code></span>
+            </div>
+            <button id="btnAddPromptCard" class="tool-btn accent-btn">＋ Tambah Prompt</button>
+          </div>
+          <div id="promptCards" class="prompt-cards"></div>
+        </div>
+
+        <!-- Mode 3: Reading / Teleprompter Mode (Audacity-friendly) -->
+        <div id="readView" class="read-view hidden">
+          <div class="read-controls">
+            <div class="read-controls-left">
+              <button id="btnAutoScroll" class="tool-btn accent-btn">▶ Auto-Scroll (Spasi)</button>
+              <label class="slider-label">
+                Kecepatan
+                <input id="scrollSpeed" type="range" min="5" max="120" value="28">
+                <span id="scrollSpeedVal" class="speed-val">28</span>
+              </label>
+              <label class="slider-label">
+                Ukuran
+                <input id="readFontSize" type="range" min="20" max="44" value="28">
+              </label>
+            </div>
+            <div class="read-controls-right">
+              <span class="read-hint">↑/↓ geser baris · Spasi play/pause · Esc keluar</span>
+              <button id="btnExitRead" class="tool-btn">Kembali Tulis</button>
+            </div>
+          </div>
+          <div id="readContent" class="read-content"></div>
+        </div>
+
+        <!-- Bottom Status Bar -->
+        <footer class="status-bar">
+          <div class="status-left">
+            <span id="saveStatus" class="save-status">Siap</span>
+            <span id="filePathBadge" class="path-badge">Coretan Belum Disimpan</span>
+          </div>
+
+          <div class="status-right">
+            <div id="shortsMeter" class="shorts-meter hidden">
+              <div class="shorts-track">
+                <div id="shortsFill" class="shorts-fill"></div>
+              </div>
+              <span id="shortsBadge" class="shorts-badge"></span>
+            </div>
+
+            <span id="selectionTag" class="selection-tag hidden">PILIHAN</span>
+            <span id="statWords" class="stat-item">0 kata</span>
+            <span class="stat-sep">·</span>
+            <span id="statPauses" class="stat-item" title="Jumlah jeda titik tiga (...)">0 jeda</span>
+            <span class="stat-sep">·</span>
+            <span id="statDuration" class="stat-item stat-duration" title="Estimasi durasi Voice Over">⏱ 0:00</span>
+
+            <button id="btnTargetMode" class="target-pill" title="Klik untuk ganti target durasi tab ini">Target: Bebas</button>
+            <button id="btnVoSettings" class="wpm-btn" title="Kalibrasi kecepatan baca (WPM) & jeda">⚙ 145 WPM</button>
+          </div>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <!-- VO Calibration Popover -->
+  <div id="voPopover" class="popover hidden">
+    <div class="popover-title">Kalibrasi Durasi VO</div>
+    <label class="popover-row">
+      <span>Kecepatan Baca (WPM)</span>
+      <strong id="valWpm">145</strong>
+    </label>
+    <input id="inputWpm" type="range" min="100" max="220" step="5" value="145">
+    <div class="popover-hint">Santai/Reflektif: 125–140 · Normal Yora: 145–160 · Cepat Shorts: 165–185</div>
+
+    <label class="popover-row">
+      <span>Bobot Jeda <code>...</code> (detik)</span>
+      <strong id="valPause">0.45 dtk</strong>
+    </label>
+    <input id="inputPause" type="range" min="0" max="1.5" step="0.05" value="0.45">
+
+    <label class="popover-row">
+      <span>Jeda Ganti Baris (detik)</span>
+      <strong id="valNewline">0.18 dtk</strong>
+    </label>
+    <input id="inputNewline" type="range" min="0" max="0.8" step="0.02" value="0.18">
+  </div>
+
+  <!-- Save / Rename Modal -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div id="modalTitle" class="modal-title">Simpan ke Desktop</div>
+      <div class="modal-field">
+        <label for="modalFolder">Folder</label>
+        <select id="modalFolder"></select>
+      </div>
+      <div class="modal-field">
+        <label for="modalFilename">Nama File (default .txt, bisa .html / .js / dll)</label>
+        <input id="modalFilename" type="text" placeholder="contoh: Naskah.txt atau index.html" autocomplete="off">
+      </div>
+      <div class="modal-actions">
+        <button id="btnModalCancel" class="tool-btn">Batal</button>
+        <button id="btnModalConfirm" class="tool-btn accent-btn">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Drag & Drop Overlay -->
+  <div id="dropOverlay" class="drop-overlay hidden">
+    <div class="drop-box">Lepas file teks/kode (<strong>.txt, .html, .js, .css, .json, .srt, dll</strong>) di sini</div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js?v=182"></script>
+</body>
+</html>
