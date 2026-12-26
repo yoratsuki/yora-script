@@ -7,9 +7,11 @@
 ![Version](https://img.shields.io/badge/version-v1.8.2-38BDF8?style=for-the-badge)
 ![Runtime](https://img.shields.io/badge/Node.js-18+-10b981?style=for-the-badge&logo=node.js&logoColor=white)
 ![Zero Dependencies](https://img.shields.io/badge/dependencies-zero-0B132B?style=for-the-badge)
-![Platform](https://img.shields.io/badge/platform-Windows_%7C_Local_Web-6278a3?style=for-the-badge)
+![License](https://img.shields.io/badge/license-MIT-f59e0b?style=for-the-badge)
 
 </div>
+
+![Yora Script Preview](preview.png)
 
 ## 🔗 Bagian dari Ekosistem Yora
 
@@ -109,6 +111,8 @@ yora-script/
 ├── Hapus Klik Kanan.vbs       # Hapus menu klik kanan "Edit di Yora Script"
 ├── start.bat                  # Launcher CMD sederhana
 ├── yora-script.ico            # Ikon resmi aplikasi
+├── preview.png                # Screenshot preview README (data contoh)
+├── LICENSE                    # Lisensi MIT
 ├── data/                      # (Di-ignore) config.json, session.json & drafts/ lokal
 ├── notes/                     # (Di-ignore) Folder cadangan catatan lokal
 └── chrome-profile/            # (Di-ignore) Profil Chrome/Edge khusus mode app
@@ -138,8 +142,12 @@ yora-script/
 
 ---
 
+## 📄 Lisensi
+
+MIT License © 2026 Yora — lihat file [LICENSE](LICENSE).
+
 <div align="center">
 
-© 2026 Yora — dibuat untuk workflow naskah & Voice Over lokal yang ringan dan fokus.
+dibuat untuk workflow naskah & Voice Over lokal yang ringan dan fokus.
 
 </div>
