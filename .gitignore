@@ -1,7 +1,22 @@
+# Konfigurasi & data pribadi Yora Script
 config.json
+autosave_project.json
+youtube_auth.json
 chrome-profile/
 data/
 scripts/
 notes/
-backups/
+media/
 exports/
+hd_cache/
+tools/
+whisper/
+import_panels/
+saves/
+backups/
+
+# File media besar
+*.mp4
+*.mkv
+*.wav
+*.m4a
