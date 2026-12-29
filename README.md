@@ -1,13 +1,13 @@
 <div align="center">
 
-# ✍️ Yora Script (v1.8.3)
+# ✍️ Yora Script (v2.0.4)
 
-**Editor naskah lokal ringan (zero-dependency Node.js) ala Windows 11 Notepad dengan penghitung durasi Voice Over, mode teleprompter, tab khusus Prompt, dan auto-save penuh — dibuat dengan tema navy (`#0B132B`) & cyan (`#38BDF8`).**
+**Editor naskah lokal ringan (zero-dependency Node.js) bergaya Soft Matte Minimalist — Dual-Pane Split Studio dengan Document Sheet, panel Kartu Prompt (`prth.txt`), penghitung durasi Voice Over, Mode Baca 3 tema kertas, dan auto-save penuh.**
 
-![Version](https://img.shields.io/badge/version-v1.8.3-38BDF8?style=for-the-badge)
-![Runtime](https://img.shields.io/badge/Node.js-18+-10b981?style=for-the-badge&logo=node.js&logoColor=white)
-![Zero Dependencies](https://img.shields.io/badge/dependencies-zero-0B132B?style=for-the-badge)
-![License](https://img.shields.io/badge/license-MIT-f59e0b?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-v2.0.4-62C4F5?style=for-the-badge&labelColor=1A1D24)
+![Runtime](https://img.shields.io/badge/Node.js-18+-4ADE80?style=for-the-badge&logo=node.js&logoColor=white&labelColor=1A1D24)
+![Zero Dependencies](https://img.shields.io/badge/dependencies-zero-1A1D24?style=for-the-badge)
+![License](https://img.shields.io/badge/license-MIT-F59E0B?style=for-the-badge&labelColor=1A1D24)
 
 </div>
 
@@ -16,41 +16,37 @@
 ## 🔗 Bagian dari Ekosistem Yora
 
 Yora Script melengkapi workflow lokal konten manga bersama repo Yora lainnya:
-- **[yora-script](https://github.com/yoratsuki/yora-script)** — Tulis naskah, kelola koleksi prompt, hitung durasi VO, dan baca lewat teleprompter.
+- **[yora-script](https://github.com/yoratsuki/yora-script)** — Tulis naskah, kelola kartu prompt, hitung durasi VO, dan baca lewat Mode Baca yang nyaman di mata.
 - **[yora-reader](https://github.com/yoratsuki/yora-reader)** — Baca manga lokal & kirim crop panel.
 - **[yora-paint](https://github.com/yoratsuki/yora-paint)** — Edit panel & bikin thumbnail.
 - **[yora-studio](https://github.com/yoratsuki/yora-studio)** — Rakit & export video Shorts (9:16) dan Long-form (16:9).
 
 ## ✨ Fitur Utama
 
-- **Multi-Tab Editor & Auto-Save Penuh**:
-  - Tampilan tab ala Windows 11 Notepad lengkap dengan drag-and-drop untuk mengurutkan ulang tab.
-  - Coretan tanpa judul otomatis tersimpan ke `data/drafts/` dan dipulihkan lagi saat aplikasi dibuka ulang (`data/session.json`).
-  - File yang dibuka dari folder aktif maupun file eksternal lewat **"Buka File..."** / klik kanan Explorer langsung di-save ke file aslinya tanpa bikin duplikat.
-- **Tab Khusus Prompt (`prth.txt`)**:
-  - Terpisah di sisi kiri tab bar, otomatis memecah blok prompt berdasarkan pemisah `---` atau `===`.
-  - Setiap prompt tampil sebagai kartu yang bisa langsung diedit, disalin (`Copy`), ditambah, atau dihapus — otomatis tersinkron ke `prth.txt`.
-- **Kalkulasi Durasi Voice Over (VO) Real-Time**:
-  - Menghitung jumlah kata, jeda titik tiga (`...` / `…`), dan estimasi durasi total (atau khusus **teks yang sedang diblok** / `PILIHAN`).
-  - Popover kalibrasi untuk mengatur kecepatan baca (**WPM**), bobot jeda `...` (detik), dan jeda ganti baris (detik).
-- **Target Durasi & Outline `BAGIAN` Otomatis**:
-  - Pilihan target per tab: **Bebas**, **Shorts ≤60d** (bar indikator *Aman / Mepet / Lewat*), **Kepikiran 3–8m**, dan **Review 8m+**.
-  - Baris berawalan `BAGIAN 1`, `BAGIAN 2`, dst. otomatis berubah jadi tombol navigasi cepat lengkap dengan estimasi durasi tiap bagian.
-- **Mode Baca / Teleprompter (`F9`)**:
-  - Tampilan teks besar ramah rekaman dengan sorotan baris aktif (`↑` / `↓` atau klik baris).
-  - Auto-scroll halus (`Spasi` play/pause) dengan slider kecepatan dan ukuran huruf.
-- **Template Cepat**:
-  - Metadata YouTube, Naskah Shorts (Ngenalin Cerita), Naskah Kepikiran Cerita, Naskah Review Bercerita, dan Kartu Bank Ide Manga.
-- **Find & Replace (`Ctrl+F` / `Ctrl+H`)**:
-  - Mendukung highlight langsung di Mode Tulis maupun kartu di Mode Prompt, opsi Case Sensitive (`Aa`), ganti satu per satu, atau ganti semua.
-- **Sidebar & Pengelolaan File**:
-  - Otomatis mendeteksi folder Desktop (atau folder `notes/` lokal), serta bisa diganti ke folder lain kapan saja.
-  - Pencarian judul dan isi file, filter folder, tambah folder, rename/pindah folder, hapus file, buka folder di Explorer, serta dukungan banyak ekstensi teks/kode (`.txt`, `.md`, `.js`, `.html`, `.css`, `.json`, `.srt`, `.vtt`, dll. hingga 5 MB; file biner otomatis ditolak).
-- **Seleksi Double-Click Rapi**:
-  - 2x klik satu kata otomatis memangkas spasi/whitespace di awal & akhir seleksi sehingga hanya teksnya yang terblok (tidak ikut spasi belakang di Chromium Windows).
-- **Single-Window & Integrasi Windows**:
-  - Membuka file lewat klik kanan Explorer langsung masuk sebagai tab baru di jendela Yora Script yang sama (via SSE + `BroadcastChannel`).
-  - Drag-and-drop file teks dari Explorer membuka file sebagai tab coretan sementara agar tidak mengotori folder utama.
+- **Dual-Pane Split Studio (3 Panel Floating & Resizable)**:
+  - Gaya **Soft Matte Minimalist** (`#121418` / `#1A1D24` / `#22262F`, aksen `#62C4F5` lembut, ikon SVG monokrom) dengan celah panel `6px`, `border-radius: 12px`, dan scrollbar tipis `6px`.
+  - **Panel Kiri (`PROYEK`)**, **Panel Tengah (Editor / Mode Baca)**, dan **Panel Kanan (`Kartu Prompt` / `prth.txt`)** bisa dilipat & di-resize (tersimpan otomatis di `localStorage`; double-click gutter untuk reset lebar).
+- **Lembar Dokumen Halus ("Document Sheet") di Mode Edit**:
+  - Meja panel tengah `#14171E` menopang lembar dokumen `#1C2029` dengan judul dokumen aktif di bagian atas & garis pemisah tipis.
+  - Pilihan lebar halaman **`Sedang`** (`760px`) | **`Luas`** (`960px`, default) | **`Penuh`** (`100%`) tersimpan di `localStorage`.
+  - Teks isi soft warm off-white `#D8DEE9` (`line-height: 1.65`) + 3 font offline bawaan Windows 11: **`Sans`** (`Segoe UI Variable Text` / `Segoe UI`), **`Buku`** (`Georgia` / `Cambria` serif), dan **`Mono`** (`Cascadia Code` / `Consolas`).
+- **Mode Baca Bersih (3 Tema Kertas & Tanpa Gimik)**:
+  - Panel kiri & kanan otomatis sembunyi agar fokus penuh pada naskah (tanpa auto-scroll/teleprompter dan tanpa kotak/garis highlight paragraf).
+  - Tipografi khusus baca: default **`22px`** (`16px–32px` via `A-`/`A+`), `line-height: 1.6`, jarak antar-paragraf lega (`margin-bottom: 1.8em`), dan switcher lebar **`Sedang`** (`760px`) | **`Luas`** (`960px`, default) | **`Lega`** (`1200px`) terpisah dari Mode Edit di `localStorage`.
+  - **3 Suasana Kertas 1-klik**: **Gelap Hangat** (`#161618` / `#E5E1D8`), **Sepia Gelap / Malam** (`#1E1B18` / `#E8DCC8`), dan **Kertas Terang Lembut** (`#F4F1EA` / `#2B2926`).
+  - `padding-bottom: 45vh` agar paragraf terakhir bisa di-scroll ke tengah monitor + **reading progress bar `2px`** tipis di bawah Top Bar.
+- **Panel Kanan `Kartu Prompt` (`prth.txt`)**:
+  - Tampil langsung berdampingan dengan editor — 1-klik **`Copy`**, inline **`Edit`** / **`Selesai`**, **`Tambah`**, **`Hapus`**, dan **`Pilih/Ganti file`**.
+  - Tetap memakai format pemisah `---` / `===` agar kompatibel 100% dengan file `prth.txt` lama.
+- **Multi-Tab, Auto-Save Penuh & Dukungan File Non-TXT**:
+  - Auto-save untuk coretan (`data/drafts/`), catatan lokal, maupun file eksternal di lokasi aslinya (tanpa bikin duplikat), lengkap dengan pemulihan sesi (`data/session.json`) dan drag-to-reorder tab.
+  - Mendukung penuh **HTML, CSS, SCSS, JS, TS, JSX/TSX, Vue, Svelte, JSON, XML, SVG, YAML, TOML, Python, PHP, SQL, SRT/VTT, dotfile (`.gitignore`, `.env`, `.editorconfig`), subfolder bertingkat, serta file UTF-8 BOM & UTF-16LE/BE** (file biner asli tetap ditolak aman).
+- **Kalkulasi Durasi Voice Over (VO) & Outline `BAGIAN` Otomatis**:
+  - Menghitung kata, jeda elipsis (`...` / `…`), durasi total atau khusus seleksi (`PILIHAN`), kalibrasi WPM/bobot jeda, target durasi (`Bebas`, `Shorts ≤60d`, `Kepikiran 3–8m`, `Review 8m+`), dan tombol lompat cepat `BAGIAN N`.
+- **Floating Find & Replace (`Ctrl+F` / `Ctrl+H`)**:
+  - Melayang di pojok kanan atas area editor tanpa menggeser layout, mendukung Case Sensitive (`Aa`), Ganti satu/Semua, serta menyorot kartu prompt yang cocok.
+- **Seleksi Double-Click Rapi & Single-Window Windows**:
+  - 2x klik satu kata otomatis memangkas spasi/whitespace berlebih; membuka file dari klik kanan Explorer langsung masuk sebagai tab baru di jendela Yora Script yang sama (SSE + `BroadcastChannel`).
 
 ## 🚀 Kebutuhan & Cara Menjalankan
 
@@ -82,16 +78,14 @@ cd yora-script
 | Shortcut | Fungsi |
 | :--- | :--- |
 | `Ctrl+S` | Simpan file / coretan aktif |
-| `Ctrl+Shift+S` | Simpan ke folder aktif (`Save As`) |
-| `Ctrl+N` / `Alt+N` | Buat tab coretan baru |
-| `Ctrl+B` | Buka / tutup sidebar |
-| `Ctrl+F` | Cari teks (otomatis mengisi teks yang diblok) |
-| `Ctrl+H` | Cari & Ganti |
-| `F9` | Ganti Mode Tulis / Mode Baca (Teleprompter) |
-| `Spasi` *(Mode Baca)* | Play / Pause auto-scroll |
-| `↑` / `↓` *(Mode Baca)* | Geser baris aktif |
-| `Tab` *(Editor)* | Sisipkan 4 spasi |
-| `Esc` | Tutup Cari/Ganti, modal, atau keluar Mode Baca |
+| `Ctrl+Shift+S` | Simpan ke folder aktif (`Save As` / Salinan) |
+| `Ctrl+N` / `Alt+N` | Buat tab naskah baru |
+| `Ctrl+B` | Buka / tutup panel `PROYEK` kiri |
+| `Ctrl+F` | Buka floating Cari teks (otomatis mengisi teks yang diblok) |
+| `Ctrl+H` | Buka floating Cari & Ganti |
+| `F9` | Ganti mode `Edit` ↔ `Mode Baca` |
+| `Tab` *(Editor / Kartu Prompt)* | Sisipkan 4 spasi |
+| `Esc` | Tutup Cari/Ganti, modal, atau kembali dari `Mode Baca` ke `Edit` |
 
 ## 📁 Struktur Project
 
@@ -99,9 +93,9 @@ cd yora-script
 yora-script/
 ├── server.js                  # Zero-dependency HTTP & SSE server (127.0.0.1:3459)
 ├── public/
-│   ├── index.html             # Shell UI (tab bar, sidebar, toolbar, mode Tulis/Baca/Prompt)
-│   ├── style.css              # Tema navy (#0B132B) & cyan (#38BDF8)
-│   ├── app.js                 # Logic editor, auto-save, kalkulasi VO, prompt cards & shortcuts
+│   ├── index.html             # Shell UI 3-panel, SVG monokrom & Mode Baca
+│   ├── style.css              # Tema Soft Matte Minimalist + Document Sheet + 3 tema baca
+│   ├── app.js                 # Logic editor, Split Studio, kartu prompt, VO & shortcuts
 │   └── favicon.ico            # Ikon browser
 ├── YoraScriptLauncher.cs      # Source C# launcher Windows (single-window app mode)
 ├── YoraScript.exe             # Binary launcher hasil compile
@@ -124,18 +118,18 @@ yora-script/
 
 | Method | Endpoint | Fungsi |
 | :--- | :--- | :--- |
-| `GET` | `/api/ping` | Cek status server |
+| `GET` | `/api/ping` | Cek status server & versi (`2.0.4`) |
 | `GET` | `/api/events` | Stream SSE untuk membuka file di jendela yang sama |
 | `POST` | `/api/open-in-existing` | Kirim path file ke jendela Yora Script yang sedang aktif |
 | `GET` / `POST` | `/api/config` | Baca / ubah lokasi folder catatan aktif |
 | `POST` | `/api/open-folder` | Buka folder catatan aktif di Windows Explorer |
 | `POST` | `/api/pick-file` | Buka dialog pilih file Windows |
-| `POST` | `/api/external/open` | Buka file teks eksternal dari path asli |
+| `POST` | `/api/external/open` | Buka file teks eksternal dari path asli (UTF-8 / BOM / UTF-16LE/BE) |
 | `POST` | `/api/external/save` | Simpan langsung ke file eksternal yang sudah dibuka |
-| `GET` | `/api/notes` | Daftar & pencarian isi file di folder aktif (`?q=...`) |
+| `GET` | `/api/notes` | Daftar & pencarian isi file (termasuk subfolder proyek & non-TXT) |
 | `GET` / `POST` / `DELETE` | `/api/note` | Baca, simpan, atau hapus file di folder aktif |
-| `POST` | `/api/note/rename` | Ganti nama atau pindahkan file antar folder |
-| `POST` | `/api/folder` | Buat subfolder baru di folder aktif |
+| `POST` | `/api/note/rename` | Ganti nama atau pindahkan file antar subfolder |
+| `POST` | `/api/folder` | Buat folder / subfolder baru di folder aktif |
 | `GET` / `POST` / `DELETE` | `/api/draft` | Kelola auto-save coretan tanpa judul |
 | `GET` / `POST` | `/api/session` | Simpan & pulihkan tab terbuka serta pengaturan editor |
 | `POST` | `/api/shutdown` | Matikan server lokal dengan aman |

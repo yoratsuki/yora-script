@@ -1,6 +1,18 @@
 'use strict';
 
 (() => {
+  const LAYOUT_KEY = 'yora_script_layout_v2';
+  const PROMPT_PATH_KEY = 'yora_script_prompt_path_v2';
+
+  const ICONS = {
+    file: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><polyline points="14 3 14 8 19 8"/></svg>',
+    edit: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"/></svg>',
+    trash: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
+    copy: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    check: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    folder: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>'
+  };
+
   const TARGET_MODES = [
     { id: 'free', label: 'Target: Bebas' },
     { id: 'shorts', label: 'Shorts ≤60d' },
@@ -98,9 +110,36 @@ CATATAN ADEGAN / PANEL PENTING:
 - `
   };
 
+  const DEFAULT_LAYOUT = {
+    leftWidth: 248,
+    rightWidth: 320,
+    leftCollapsed: false,
+    rightCollapsed: false,
+    readFontSize: 22,
+    readWidth: 'wide',      // 'medium' (760) | 'wide' (960) | 'spacious' (1200)
+    readTheme: 'warm-dark', // 'warm-dark' | 'sepia-dark' | 'paper-light'
+    pageWidth: 'wide',      // 'medium' | 'wide' | 'full'
+    fontMode: 'sans'        // 'sans' | 'serif' | 'mono'
+  };
+
+  const FONT_MODES = [
+    { id: 'sans', label: 'Sans', fullLabel: 'Sans (Segoe UI)' },
+    { id: 'serif', label: 'Buku', fullLabel: 'Buku (Serif)' },
+    { id: 'mono', label: 'Mono', fullLabel: 'Mono (Cascadia Code)' }
+  ];
+
   const state = {
     tabs: [],
     activeTabId: null,
+    promptDoc: {
+      type: null, // 'file' | 'external' | null
+      path: null,
+      name: 'prth.txt',
+      content: '',
+      blocks: [],
+      editingIdx: -1
+    },
+    promptSaveTimer: null,
     folders: [],
     notesDir: '',
     notesLabel: 'Desktop',
@@ -108,15 +147,16 @@ CATATAN ADEGAN / PANEL PENTING:
     activeFolderFilter: 'ALL',
     searchQuery: '',
     searchResults: null,
-    viewMode: 'write',
+    viewMode: 'write', // 'write' | 'read'
     settings: {
       wpm: 145,
       pauseSec: 0.45,
       newlineSec: 0.18,
-      fontSize: 15,
+      fontSize: 15.5,
       fontMode: 'sans',
       sidebarOpen: true
     },
+    layout: { ...DEFAULT_LAYOUT },
     saveTimer: null,
     sessionTimer: null,
     statsTimer: null,
@@ -127,28 +167,39 @@ CATATAN ADEGAN / PANEL PENTING:
     findCaseSensitive: false,
     modalMode: null,
     modalTargetPath: null,
-    autoScrollActive: false,
-    autoScrollFloat: 0,
-    dragTabId: null,
-    autoScrollRaf: null,
-    lastScrollTs: 0,
-    activeReadIdx: 0
+    dragTabId: null
   };
 
   const $ = id => document.getElementById(id);
 
   const el = {
-    tabsContainer: $('tabsContainer'),
-    btnPromptTab: $('btnPromptTab'),
-    modeSwitch: $('modeSwitch'),
-    btnAddPromptCard: $('btnAddPromptCard'),
-    promptCountBadge: $('promptCountBadge'),
-    promptPinLabel: $('promptPinLabel'),
-    scrollSpeedVal: $('scrollSpeedVal'),
-    btnNewTab: $('btnNewTab'),
+    app: $('app'),
     btnToggleSidebar: $('btnToggleSidebar'),
+    btnTogglePromptPanel: $('btnTogglePromptPanel'),
+    topActiveTitle: $('topActiveTitle'),
+    modeSwitch: $('modeSwitch'),
+    readWidthControls: $('readWidthControls'),
+    readThemeControls: $('readThemeControls'),
+    readFontControls: $('readFontControls'),
+    btnReadFontDown: $('btnReadFontDown'),
+    readFontVal: $('readFontVal'),
+    btnReadFontUp: $('btnReadFontUp'),
+    readProgressTrack: $('readProgressTrack'),
+    readProgressFill: $('readProgressFill'),
+    topSaveBadge: $('topSaveBadge'),
+    topSaveText: $('topSaveText'),
+    btnToggleFind: $('btnToggleFind'),
     btnShutdown: $('btnShutdown'),
+    studioShell: $('studioShell'),
     sidebar: $('sidebar'),
+    gutterLeft: $('gutterLeft'),
+    centerPanel: $('centerPanel'),
+    gutterRight: $('gutterRight'),
+    promptPanel: $('promptPanel'),
+    btnNewFolder: $('btnNewFolder'),
+    btnNewTab: $('btnNewTab'),
+    btnTabsAdd: $('btnTabsAdd'),
+    tabsContainer: $('tabsContainer'),
     sidebarSearch: $('sidebarSearch'),
     btnClearSearch: $('btnClearSearch'),
     folderFilters: $('folderFilters'),
@@ -156,15 +207,14 @@ CATATAN ADEGAN / PANEL PENTING:
     locationLabel: $('locationLabel'),
     btnOpenFolder: $('btnOpenFolder'),
     btnChangeLocation: $('btnChangeLocation'),
-    btnNewFolder: $('btnNewFolder'),
     btnImportTxt: $('btnImportTxt'),
     fileImportInput: $('fileImportInput'),
+    centerBreadcrumb: $('centerBreadcrumb'),
     btnSaveAs: $('btnSaveAs'),
     saveAsLabel: $('saveAsLabel'),
     btnRenameFile: $('btnRenameFile'),
     btnTemplateMenu: $('btnTemplateMenu'),
     templateDropdown: $('templateDropdown'),
-    btnToggleFind: $('btnToggleFind'),
     btnFontMode: $('btnFontMode'),
     btnFontDown: $('btnFontDown'),
     btnFontUp: $('btnFontUp'),
@@ -182,16 +232,16 @@ CATATAN ADEGAN / PANEL PENTING:
     btnCloseFind: $('btnCloseFind'),
     outlineStrip: $('outlineStrip'),
     writeView: $('writeView'),
+    editorSheet: $('editorSheet'),
+    docSheetTitle: $('docSheetTitle'),
     editorBackdrop: $('editorBackdrop'),
     editor: $('editor'),
-    promptView: $('promptView'),
-    promptCards: $('promptCards'),
-        readView: $('readView'),
-    btnAutoScroll: $('btnAutoScroll'),
-    scrollSpeed: $('scrollSpeed'),
-    readFontSize: $('readFontSize'),
-    btnExitRead: $('btnExitRead'),
+    readView: $('readView'),
+    readPage: document.querySelector('.read-page'),
+    readSheetTitle: $('readSheetTitle'),
+    readPageMeta: $('readPageMeta'),
     readContent: $('readContent'),
+    readFooterSummary: $('readFooterSummary'),
     saveStatus: $('saveStatus'),
     filePathBadge: $('filePathBadge'),
     shortsMeter: $('shortsMeter'),
@@ -203,6 +253,12 @@ CATATAN ADEGAN / PANEL PENTING:
     statDuration: $('statDuration'),
     btnTargetMode: $('btnTargetMode'),
     btnVoSettings: $('btnVoSettings'),
+    wpmBtnLabel: $('wpmBtnLabel'),
+    promptSourceLabel: $('promptSourceLabel'),
+    promptCountBadge: $('promptCountBadge'),
+    btnAddPromptCard: $('btnAddPromptCard'),
+    btnAttachPromptFile: $('btnAttachPromptFile'),
+    promptCards: $('promptCards'),
     voPopover: $('voPopover'),
     inputWpm: $('inputWpm'),
     inputPause: $('inputPause'),
@@ -242,18 +298,43 @@ CATATAN ADEGAN / PANEL PENTING:
     return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
   }
 
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function normPath(s) {
+    return String(s || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  }
+
+  function basename(p) {
+    return String(p || '').split(/[\\/]/).pop() || '';
+  }
+
+  function isPromptFileName(val) {
+    return basename(val).toLowerCase() === 'prth.txt';
+  }
+
+  function isPromptTab(tab) {
+    if (!tab) return false;
+    return isPromptFileName(tab.name || tab.path || '');
+  }
+
   function getActiveTab() {
-    return state.tabs.find(t => t.id === state.activeTabId) || null;
+    const active = state.tabs.find(t => t.id === state.activeTabId);
+    if (active && !isPromptTab(active)) return active;
+    return state.tabs.find(t => !isPromptTab(t)) || null;
   }
 
   function inferTabTitle(tab) {
+    if (!tab) return 'Coretan Tanpa Judul';
     if ((tab.type === 'file' || tab.type === 'external') && tab.name) return tab.name;
+    if (tab.suggestedName) return tab.suggestedName;
     const first = (tab.content || '').split(/\r?\n/).find(l => l.trim());
     if (first) {
-      const clean = first.trim().slice(0, 26);
-      return clean + (first.trim().length > 26 ? '…' : '');
+      const clean = first.trim().slice(0, 32);
+      return clean + (first.trim().length > 32 ? '…' : '');
     }
-    return 'Tanpa Judul';
+    return 'Coretan Tanpa Judul';
   }
 
   function calcVoStats(text) {
@@ -275,6 +356,18 @@ CATATAN ADEGAN / PANEL PENTING:
     return `${m}:${String(s).padStart(2, '0')}`;
   }
 
+  function formatDurationLong(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    if (m === 0) return `${s} dtk`;
+    if (s === 0) return `${m} mnt`;
+    return `${m} mnt ${s} dtk`;
+  }
+
+  function formatWords(n) {
+    return `${Number(n || 0).toLocaleString('id-ID')} kata`;
+  }
+
   function detectTargetFromName(name) {
     const lower = (name || '').toLowerCase();
     if (lower.includes('short') || lower.includes('ngenalin')) return 'shorts';
@@ -283,7 +376,201 @@ CATATAN ADEGAN / PANEL PENTING:
     return 'free';
   }
 
-  // Persist Session
+  function setSaveIndicator(text, mode = 'saved') {
+    if (el.saveStatus) {
+      el.saveStatus.textContent = text;
+      el.saveStatus.classList.toggle('saving', mode === 'saving');
+    }
+    if (el.topSaveBadge && el.topSaveText) {
+      el.topSaveText.textContent = mode === 'saving' ? 'Menyimpan...' : (mode === 'error' ? 'Gagal simpan' : 'Tersimpan');
+      el.topSaveBadge.classList.toggle('saving', mode === 'saving');
+      el.topSaveBadge.classList.toggle('error', mode === 'error');
+    }
+  }
+
+  // ===========================
+  // Layout Persistence (localStorage)
+  // ===========================
+  function loadLayout() {
+    try {
+      const raw = localStorage.getItem(LAYOUT_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        state.layout.leftWidth = clamp(Number(parsed.leftWidth) || DEFAULT_LAYOUT.leftWidth, 180, 420);
+        state.layout.rightWidth = clamp(Number(parsed.rightWidth) || DEFAULT_LAYOUT.rightWidth, 240, 520);
+        state.layout.leftCollapsed = Boolean(parsed.leftCollapsed);
+        state.layout.rightCollapsed = Boolean(parsed.rightCollapsed);
+        if (parsed.readFontSizeV203 !== undefined) {
+          state.layout.readFontSize = clamp(Number(parsed.readFontSizeV203) || DEFAULT_LAYOUT.readFontSize, 16, 32);
+        } else {
+          state.layout.readFontSize = DEFAULT_LAYOUT.readFontSize;
+        }
+        state.layout.readTheme = ['warm-dark', 'sepia-dark', 'paper-light'].includes(parsed.readTheme)
+          ? parsed.readTheme
+          : DEFAULT_LAYOUT.readTheme;
+        state.layout.readWidth = ['medium', 'wide', 'spacious'].includes(parsed.readWidth)
+          ? parsed.readWidth
+          : DEFAULT_LAYOUT.readWidth;
+        state.layout.pageWidth = ['medium', 'wide', 'full'].includes(parsed.pageWidth) ? parsed.pageWidth : DEFAULT_LAYOUT.pageWidth;
+        if (['sans', 'serif', 'mono'].includes(parsed.fontMode)) {
+          state.layout.fontMode = parsed.fontMode;
+          state.settings.fontMode = parsed.fontMode;
+        }
+        return true;
+      }
+    } catch {
+      // ignore invalid storage
+    }
+    return false;
+  }
+
+  function saveLayout() {
+    try {
+      localStorage.setItem(LAYOUT_KEY, JSON.stringify({
+        ...state.layout,
+        readFontSizeV203: state.layout.readFontSize
+      }));
+    } catch {
+      // ignore storage quota
+    }
+  }
+
+  function clamp(val, min, max) {
+    return Math.max(min, Math.min(max, val));
+  }
+
+  function applyLayout() {
+    document.documentElement.style.setProperty('--left-w', `${state.layout.leftWidth}px`);
+    document.documentElement.style.setProperty('--right-w', `${state.layout.rightWidth}px`);
+
+    const leftHidden = state.layout.leftCollapsed;
+    const rightHidden = state.layout.rightCollapsed;
+
+    el.sidebar.classList.toggle('collapsed', leftHidden);
+    el.gutterLeft.classList.toggle('hidden-gutter', leftHidden);
+    el.promptPanel.classList.toggle('collapsed', rightHidden);
+    el.gutterRight.classList.toggle('hidden-gutter', rightHidden);
+
+    el.btnToggleSidebar.classList.toggle('active', !leftHidden);
+    el.btnTogglePromptPanel.classList.toggle('active', !rightHidden);
+
+    if (el.readContent) {
+      el.readContent.style.fontSize = `${state.layout.readFontSize}px`;
+    }
+    if (el.readFontVal) {
+      el.readFontVal.textContent = `${state.layout.readFontSize}px`;
+    }
+    const readWidth = ['medium', 'wide', 'spacious'].includes(state.layout.readWidth)
+      ? state.layout.readWidth
+      : 'wide';
+    if (el.readPage) {
+      el.readPage.classList.remove('read-width-medium', 'read-width-wide', 'read-width-spacious');
+      el.readPage.classList.add(`read-width-${readWidth}`);
+    }
+    document.querySelectorAll('.read-width-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.readWidth === readWidth);
+    });
+    const readTheme = ['warm-dark', 'sepia-dark', 'paper-light'].includes(state.layout.readTheme)
+      ? state.layout.readTheme
+      : 'warm-dark';
+    el.app.dataset.readTheme = readTheme;
+    document.querySelectorAll('.read-theme-dot').forEach(dot => {
+      dot.classList.toggle('active', dot.dataset.readTheme === readTheme);
+    });
+    if (el.editorSheet) {
+      el.editorSheet.classList.remove('width-medium', 'width-wide', 'width-full');
+      el.editorSheet.classList.add(`width-${state.layout.pageWidth || 'wide'}`);
+    }
+    document.querySelectorAll('.width-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.width === (state.layout.pageWidth || 'wide'));
+    });
+    autoResizeEditor();
+    syncBackdropMetrics();
+  }
+
+  function getDocDisplayTitle(tab) {
+    if (!tab) return 'Coretan Tanpa Judul';
+    if ((tab.type === 'file' || tab.type === 'external') && tab.name) {
+      // Strip extension for clean document heading (keep dotfiles like .gitignore intact)
+      const n = String(tab.name);
+      return n.startsWith('.') ? n : n.replace(/\.[^.]+$/, '') || n;
+    }
+    if (tab.suggestedName) {
+      const s = String(tab.suggestedName);
+      return s.startsWith('.') ? s : s.replace(/\.[^.]+$/, '') || s;
+    }
+    const first = (tab.content || '').split(/\r?\n/).find(l => l.trim());
+    if (first) {
+      const clean = first.trim().slice(0, 48);
+      return clean + (first.trim().length > 48 ? '…' : '');
+    }
+    return 'Coretan Tanpa Judul';
+  }
+
+  function updateDocSheetTitles(tab) {
+    const title = getDocDisplayTitle(tab);
+    if (el.docSheetTitle) el.docSheetTitle.textContent = title;
+    if (el.readSheetTitle) el.readSheetTitle.textContent = title;
+  }
+
+  function autoResizeEditor() {
+    if (!el.editor || !el.writeView || state.viewMode !== 'write') return;
+    const prevScroll = el.writeView.scrollTop;
+    el.editor.style.height = 'auto';
+    el.editor.style.height = `${Math.max(280, el.editor.scrollHeight)}px`;
+    el.writeView.scrollTop = prevScroll;
+    syncBackdropMetrics();
+  }
+
+  function bindSplitGutters() {
+    const startDrag = (side, ev) => {
+      ev.preventDefault();
+      const gutter = side === 'left' ? el.gutterLeft : el.gutterRight;
+      const startX = ev.clientX;
+      const startWidth = side === 'left' ? state.layout.leftWidth : state.layout.rightWidth;
+      gutter.classList.add('dragging');
+      document.body.style.cursor = 'col-resize';
+
+      const onMove = moveEv => {
+        const dx = moveEv.clientX - startX;
+        if (side === 'left') {
+          state.layout.leftWidth = clamp(startWidth + dx, 180, 420);
+        } else {
+          state.layout.rightWidth = clamp(startWidth - dx, 240, 520);
+        }
+        applyLayout();
+      };
+
+      const onUp = () => {
+        gutter.classList.remove('dragging');
+        document.body.style.cursor = '';
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        saveLayout();
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    };
+
+    el.gutterLeft.addEventListener('pointerdown', ev => startDrag('left', ev));
+    el.gutterRight.addEventListener('pointerdown', ev => startDrag('right', ev));
+
+    el.gutterLeft.addEventListener('dblclick', () => {
+      state.layout.leftWidth = DEFAULT_LAYOUT.leftWidth;
+      applyLayout();
+      saveLayout();
+    });
+    el.gutterRight.addEventListener('dblclick', () => {
+      state.layout.rightWidth = DEFAULT_LAYOUT.rightWidth;
+      applyLayout();
+      saveLayout();
+    });
+  }
+
+  // ===========================
+  // Session & Content Auto-Save
+  // ===========================
   function scheduleSessionSave() {
     clearTimeout(state.sessionTimer);
     state.sessionTimer = setTimeout(saveSessionNow, 250);
@@ -308,12 +595,10 @@ CATATAN ADEGAN / PANEL PENTING:
     }
   }
 
-  // Persist Active Tab Content (Auto-save for BOTH saved files & unsaved drafts!)
   function scheduleContentSave() {
     const tab = getActiveTab();
     if (!tab) return;
-    el.saveStatus.textContent = 'Menyimpan...';
-    el.saveStatus.classList.add('saving');
+    setSaveIndicator('Menyimpan...', 'saving');
     clearTimeout(state.saveTimer);
     state.saveTimer = setTimeout(() => saveTabContent(tab), 420);
   }
@@ -326,32 +611,23 @@ CATATAN ADEGAN / PANEL PENTING:
           method: 'POST',
           body: JSON.stringify({ path: tab.path, content: tab.content })
         });
-        if (!silent) {
-          el.saveStatus.textContent = 'Tersimpan langsung ke file asli';
-          el.saveStatus.classList.remove('saving');
-        }
+        if (!silent) setSaveIndicator('Tersimpan di file asli', 'saved');
       } else if (tab.type === 'file' && tab.path) {
         await api('/api/note', {
           method: 'POST',
           body: JSON.stringify({ path: tab.path, content: tab.content })
         });
-        if (!silent) {
-          el.saveStatus.textContent = 'Tersimpan';
-          el.saveStatus.classList.remove('saving');
-        }
+        if (!silent) setSaveIndicator('Tersimpan di PC', 'saved');
         refreshFileListQuiet();
       } else {
         await api('/api/draft', {
           method: 'POST',
           body: JSON.stringify({ id: tab.id, content: tab.content })
         });
-        if (!silent) {
-          el.saveStatus.textContent = 'Coretan tersimpan otomatis';
-          el.saveStatus.classList.remove('saving');
-        }
+        if (!silent) setSaveIndicator('Tersimpan otomatis', 'saved');
       }
     } catch (err) {
-      el.saveStatus.textContent = 'Gagal simpan!';
+      setSaveIndicator('Gagal simpan!', 'error');
       showToast('Gagal menyimpan: ' + err.message);
     }
   }
@@ -369,15 +645,40 @@ CATATAN ADEGAN / PANEL PENTING:
       state.saveTimer = null;
       await saveTabContent(prev, true);
     }
+    if (state.promptSaveTimer) {
+      clearTimeout(state.promptSaveTimer);
+      state.promptSaveTimer = null;
+      await savePromptDocNow(true);
+    }
   }
 
   function updateActiveTabTitle() {
     const tab = getActiveTab();
-    if (!tab || tab.type !== 'draft') return;
-    const activeEl = el.tabsContainer.querySelector('.tab-item.active .tab-title');
-    if (activeEl) {
-      const nextTitle = inferTabTitle(tab);
-      if (activeEl.textContent !== nextTitle) activeEl.textContent = nextTitle;
+    if (!tab) return;
+    const title = inferTabTitle(tab);
+    if (el.topActiveTitle) el.topActiveTitle.textContent = title;
+    updateBreadcrumb(tab);
+    updateDocSheetTitles(tab);
+    if (tab.type === 'draft') {
+      const activeEl = el.tabsContainer.querySelector('.tab-item.active .tab-title');
+      if (activeEl && activeEl.textContent !== title) activeEl.textContent = title;
+    }
+  }
+
+  function updateBreadcrumb(tab) {
+    if (!el.centerBreadcrumb || !tab) return;
+    if (tab.type === 'file' && tab.path) {
+      const parts = String(tab.path).split('/').filter(Boolean);
+      const html = ['Proyek', ...parts].map((part, idx, arr) => {
+        const safe = escapeHtml(part);
+        return idx === arr.length - 1 ? `<strong>${safe}</strong>` : `<span>${safe}</span>`;
+      }).join('<span class="crumb-sep">›</span>');
+      el.centerBreadcrumb.innerHTML = html;
+    } else if (tab.type === 'external' && tab.path) {
+      const parent = String(tab.path).split(/[\\/]/).slice(-2, -1)[0] || 'Eksternal';
+      el.centerBreadcrumb.innerHTML = `<span>${escapeHtml(parent)}</span><span class="crumb-sep">›</span><strong>${escapeHtml(tab.name || basename(tab.path))}</strong>`;
+    } else {
+      el.centerBreadcrumb.innerHTML = `<span>Proyek</span><span class="crumb-sep">›</span><strong>${escapeHtml(inferTabTitle(tab))}</strong>`;
     }
   }
 
@@ -386,37 +687,364 @@ CATATAN ADEGAN / PANEL PENTING:
     state.statsTimer = setTimeout(updateStatsAndOutline, 120);
   }
 
-  function isPromptTab(tab) {
-    if (!tab) return false;
-    const raw = String(tab.name || tab.path || '').split(/[\\/]/).pop().toLowerCase();
-    return raw === 'prth.txt';
+  // ===========================
+  // Right Panel: Kartu Prompt (prth.txt)
+  // ===========================
+  function parsePromptBlocks(raw) {
+    const text = String(raw || '');
+    if (!text.trim()) return [];
+    return text
+      .split(/\r?\n[ \t]*(?:---+|={3,})[ \t]*(?:\r?\n|$)/)
+      .map(b => b.replace(/^\r?\n+|\r?\n+$/g, ''));
   }
 
-  function findPromptTab() {
-    return state.tabs.find(t => isPromptTab(t)) || null;
+  function extractPromptMeta(block, idx) {
+    const lines = String(block || '').split(/\r?\n/);
+    const firstNonEmpty = (lines.find(l => l.trim()) || '').trim();
+    const cleanedTitle = firstNonEmpty.replace(/^#+\s*/, '').replace(/\s+#[\w-]+$/g, '').trim();
+    const title = cleanedTitle ? cleanedTitle.slice(0, 48) + (cleanedTitle.length > 48 ? '…' : '') : `Prompt #${idx + 1}`;
+    const tagMatch = String(block || '').match(/(?:^|\s)(#[a-zA-Z0-9_-]{2,20})(?=\s|$)/);
+    const tag = tagMatch ? tagMatch[1] : `#${idx + 1}`;
+    let preview = '';
+    const firstIdx = lines.findIndex(l => l.trim());
+    if (firstIdx !== -1) {
+      const rest = lines.slice(firstIdx + 1).join('\n').trim();
+      preview = rest || firstNonEmpty;
+    }
+    return { title, tag, preview };
   }
 
-  async function openOrSwitchPromptTab() {
-    const existing = findPromptTab();
-    if (existing) {
-      await switchTab(existing.id);
-      return;
-    }
-    const foundFile = (state.files || []).find(f => String(f.name || '').toLowerCase() === 'prth.txt');
-    if (foundFile) {
-      await openFileInTab(foundFile.path);
-      return;
-    }
+  function rememberPromptPath(type, filePath) {
     try {
-      const data = await api('/api/pick-file', { method: 'POST' });
-      if (data && Array.isArray(data.paths) && data.paths.length) {
-        for (const p of data.paths) await openExternalFile(p);
+      if (type && filePath) {
+        localStorage.setItem(PROMPT_PATH_KEY, JSON.stringify({ type, path: filePath }));
       }
     } catch {
-      showToast('Buka file prth.txt lewat "Buka File..." sekali agar otomatis terpasang di tab Prompt');
+      // ignore
     }
   }
 
+  function getRememberedPromptPath() {
+    try {
+      const raw = localStorage.getItem(PROMPT_PATH_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function setPromptDocFromData(type, filePath, name, content, saveMemory = true) {
+    state.promptDoc.type = type;
+    state.promptDoc.path = filePath;
+    state.promptDoc.name = name || basename(filePath) || 'prth.txt';
+    state.promptDoc.content = String(content || '');
+    state.promptDoc.blocks = parsePromptBlocks(state.promptDoc.content);
+    state.promptDoc.editingIdx = -1;
+    if (saveMemory) rememberPromptPath(type, filePath);
+    if (el.promptSourceLabel) el.promptSourceLabel.textContent = state.promptDoc.name;
+    renderPromptCards();
+  }
+
+  async function loadPromptDoc() {
+    // 1. Check if session already restored a prth.txt tab
+    const sessionPrompt = state.tabs.find(t => isPromptTab(t));
+    if (sessionPrompt && sessionPrompt.path) {
+      await setPromptDocFromData(sessionPrompt.type, sessionPrompt.path, sessionPrompt.name, sessionPrompt.content, true);
+      return;
+    }
+
+    // 2. Check remembered path in localStorage
+    const remembered = getRememberedPromptPath();
+    if (remembered && remembered.path) {
+      try {
+        if (remembered.type === 'external') {
+          const data = await api('/api/external/open', {
+            method: 'POST',
+            body: JSON.stringify({ path: remembered.path })
+          });
+          await setPromptDocFromData('external', data.path, data.name, data.content, false);
+          return;
+        }
+        const data = await api(`/api/note?path=${encodeURIComponent(remembered.path)}`);
+        await setPromptDocFromData('file', data.path, data.name, data.content, false);
+        return;
+      } catch {
+        // fallback below
+      }
+    }
+
+    // 3. Look inside active notes folder index
+    const foundFile = (state.files || []).find(f => isPromptFileName(f.name));
+    if (foundFile) {
+      try {
+        const data = await api(`/api/note?path=${encodeURIComponent(foundFile.path)}`);
+        await setPromptDocFromData('file', data.path, data.name, data.content, true);
+        return;
+      } catch {
+        // fall through to empty state
+      }
+    }
+
+    // 4. Empty unlinked state
+    state.promptDoc = { type: null, path: null, name: 'prth.txt', content: '', blocks: [], editingIdx: -1 };
+    if (el.promptSourceLabel) el.promptSourceLabel.textContent = 'prth.txt';
+    renderPromptCards();
+  }
+
+  function schedulePromptSave() {
+    setSaveIndicator('Menyimpan...', 'saving');
+    clearTimeout(state.promptSaveTimer);
+    state.promptSaveTimer = setTimeout(() => savePromptDocNow(false), 400);
+  }
+
+  async function savePromptDocNow(silent = false) {
+    if (!state.promptDoc.type || !state.promptDoc.path) return;
+    const joined = state.promptDoc.blocks.join('\n\n---\n\n');
+    state.promptDoc.content = joined;
+
+    // Keep synced with any matching tab stored in session
+    const syncedTab = state.tabs.find(t => normPath(t.path) === normPath(state.promptDoc.path));
+    if (syncedTab) syncedTab.content = joined;
+
+    try {
+      if (state.promptDoc.type === 'external') {
+        await api('/api/external/save', {
+          method: 'POST',
+          body: JSON.stringify({ path: state.promptDoc.path, content: joined })
+        });
+      } else {
+        await api('/api/note', {
+          method: 'POST',
+          body: JSON.stringify({ path: state.promptDoc.path, content: joined })
+        });
+        refreshFileListQuiet();
+      }
+      if (!silent) setSaveIndicator('Tersimpan', 'saved');
+    } catch (err) {
+      setSaveIndicator('Gagal simpan!', 'error');
+      showToast('Gagal menyimpan kartu prompt: ' + err.message);
+    }
+  }
+
+  async function attachPromptFileDialog() {
+    try {
+      const data = await api('/api/pick-file', { method: 'POST' });
+      if (!data || !Array.isArray(data.paths) || !data.paths.length) return;
+      const picked = data.paths[0];
+      const normBase = normPath(state.notesDir);
+      const normPicked = normPath(picked);
+      if (normBase && normPicked.startsWith(normBase + '/')) {
+        const rel = String(picked).replace(/\\/g, '/').slice(normBase.length + 1);
+        const note = await api(`/api/note?path=${encodeURIComponent(rel)}`);
+        await setPromptDocFromData('file', note.path, note.name, note.content, true);
+      } else {
+        const ext = await api('/api/external/open', {
+          method: 'POST',
+          body: JSON.stringify({ path: picked })
+        });
+        await setPromptDocFromData('external', ext.path, ext.name, ext.content, true);
+      }
+      if (state.layout.rightCollapsed) {
+        state.layout.rightCollapsed = false;
+        applyLayout();
+        saveLayout();
+      }
+      showToast(`Kartu prompt terhubung ke ${state.promptDoc.name}`);
+    } catch (err) {
+      showToast('Gagal membuka file prompt: ' + err.message);
+    }
+  }
+
+  function renderPromptCards(focusIdx = -1) {
+    if (!el.promptCards) return;
+    const doc = state.promptDoc;
+    const blocks = doc.blocks || [];
+
+    if (el.promptCountBadge) {
+      el.promptCountBadge.textContent = doc.path ? `${blocks.length} kartu` : 'Belum terhubung';
+    }
+    if (el.btnAttachPromptFile) {
+      el.btnAttachPromptFile.textContent = doc.path ? 'Ganti file' : 'Pilih file';
+    }
+
+    el.promptCards.innerHTML = '';
+
+    if (!doc.path) {
+      const empty = document.createElement('div');
+      empty.className = 'prompt-empty-card';
+      empty.innerHTML = '<span>Belum ada file <strong>prth.txt</strong> yang terhubung. Pilih file prompt lokal untuk langsung tampil di sini.</span>';
+      const btn = document.createElement('button');
+      btn.className = 'pill-action-btn';
+      btn.textContent = 'Pilih prth.txt';
+      btn.addEventListener('click', attachPromptFileDialog);
+      empty.appendChild(btn);
+      el.promptCards.appendChild(empty);
+      return;
+    }
+
+    if (!blocks.length) {
+      const empty = document.createElement('div');
+      empty.className = 'prompt-empty-card';
+      empty.innerHTML = '<span>Belum ada kartu prompt. Klik <strong>Tambah</strong> di kanan atas untuk membuat kartu pertama.</span>';
+      el.promptCards.appendChild(empty);
+      return;
+    }
+
+    blocks.forEach((block, idx) => {
+      const isEditing = doc.editingIdx === idx;
+      const meta = extractPromptMeta(block, idx);
+
+      const card = document.createElement('div');
+      card.className = 'prompt-card' + (isEditing ? ' editing' : '');
+      card.dataset.cardIdx = String(idx);
+
+      const head = document.createElement('div');
+      head.className = 'prompt-card-head';
+
+      const title = document.createElement('div');
+      title.className = 'prompt-card-title';
+      title.textContent = meta.title;
+      head.appendChild(title);
+
+      const tag = document.createElement('span');
+      tag.className = 'prompt-card-tag';
+      tag.textContent = meta.tag;
+      head.appendChild(tag);
+
+      card.appendChild(head);
+
+      let textarea = null;
+      if (isEditing) {
+        textarea = document.createElement('textarea');
+        textarea.className = 'prompt-card-editor';
+        textarea.spellcheck = false;
+        textarea.placeholder = 'Tulis isi kartu prompt... otomatis tersimpan ke prth.txt';
+        textarea.value = block;
+        textarea.addEventListener('input', () => {
+          doc.blocks[idx] = textarea.value;
+          const updatedMeta = extractPromptMeta(textarea.value, idx);
+          title.textContent = updatedMeta.title;
+          tag.textContent = updatedMeta.tag;
+          schedulePromptSave();
+        });
+        textarea.addEventListener('keydown', e => {
+          if (e.key === 'Tab') {
+            e.preventDefault();
+            if (!document.execCommand || !document.execCommand('insertText', false, '    ')) {
+              const s = textarea.selectionStart;
+              const end = textarea.selectionEnd;
+              textarea.value = textarea.value.slice(0, s) + '    ' + textarea.value.slice(end);
+              textarea.selectionStart = textarea.selectionEnd = s + 4;
+              textarea.dispatchEvent(new Event('input'));
+            }
+          } else if (e.key === 'Escape' && !isFindOpen()) {
+            e.stopPropagation();
+            doc.editingIdx = -1;
+            savePromptDocNow(false);
+            renderPromptCards();
+          }
+        });
+        card.appendChild(textarea);
+      } else {
+        const preview = document.createElement('div');
+        preview.className = 'prompt-card-preview';
+        preview.textContent = meta.preview || '(Kartu kosong)';
+        card.appendChild(preview);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'prompt-card-actions';
+
+      const btnGroup = document.createElement('div');
+      btnGroup.className = 'prompt-card-btn-group';
+
+      const copyBtn = document.createElement('button');
+      copyBtn.className = 'card-btn';
+      copyBtn.innerHTML = `${ICONS.copy}<span>Copy</span>`;
+      copyBtn.addEventListener('click', async () => {
+        const valueToCopy = isEditing && textarea ? textarea.value : doc.blocks[idx];
+        try {
+          await navigator.clipboard.writeText(valueToCopy);
+          copyBtn.classList.add('copied');
+          copyBtn.innerHTML = `${ICONS.check}<span>Tersalin</span>`;
+          showToast(`Kartu "${meta.title}" tersalin`);
+          setTimeout(() => {
+            copyBtn.classList.remove('copied');
+            copyBtn.innerHTML = `${ICONS.copy}<span>Copy</span>`;
+          }, 1400);
+        } catch {
+          showToast('Gagal menyalin ke clipboard');
+        }
+      });
+      btnGroup.appendChild(copyBtn);
+
+      const editBtn = document.createElement('button');
+      editBtn.className = 'card-btn' + (isEditing ? ' editing-active' : '');
+      editBtn.innerHTML = isEditing ? `${ICONS.check}<span>Selesai</span>` : `${ICONS.edit}<span>Edit</span>`;
+      editBtn.addEventListener('click', () => {
+        if (isEditing) {
+          doc.editingIdx = -1;
+          savePromptDocNow(false);
+          renderPromptCards();
+        } else {
+          doc.editingIdx = idx;
+          renderPromptCards(idx);
+        }
+      });
+      btnGroup.appendChild(editBtn);
+
+      actions.appendChild(btnGroup);
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'card-del-btn';
+      delBtn.title = `Hapus kartu #${idx + 1}`;
+      delBtn.setAttribute('aria-label', `Hapus kartu #${idx + 1}`);
+      delBtn.innerHTML = ICONS.trash;
+      delBtn.addEventListener('click', () => {
+        const curText = isEditing && textarea ? textarea.value : doc.blocks[idx];
+        if (curText.trim() && !confirm(`Hapus kartu prompt "${meta.title}"?`)) return;
+        doc.blocks.splice(idx, 1);
+        if (doc.editingIdx === idx) doc.editingIdx = -1;
+        else if (doc.editingIdx > idx) doc.editingIdx -= 1;
+        savePromptDocNow(false);
+        renderPromptCards();
+        showToast('Kartu prompt dihapus');
+      });
+      actions.appendChild(delBtn);
+
+      card.appendChild(actions);
+      el.promptCards.appendChild(card);
+
+      if (idx === focusIdx && textarea) {
+        setTimeout(() => {
+          card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          textarea.focus();
+          textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+        }, 20);
+      }
+    });
+  }
+
+  async function addNewPromptCard() {
+    if (!state.promptDoc.path) {
+      await attachPromptFileDialog();
+      return;
+    }
+    if (state.layout.rightCollapsed) {
+      state.layout.rightCollapsed = false;
+      applyLayout();
+      saveLayout();
+    }
+    state.promptDoc.blocks.push('');
+    const newIdx = state.promptDoc.blocks.length - 1;
+    state.promptDoc.editingIdx = newIdx;
+    await savePromptDocNow(true);
+    renderPromptCards(newIdx);
+  }
+
+  // ===========================
+  // Tabs & Sidebar Rendering
+  // ===========================
   function reorderTabs(dragId, targetId, insertAfter) {
     if (!dragId || !targetId || dragId === targetId) return;
     const fromIdx = state.tabs.findIndex(t => t.id === dragId);
@@ -430,26 +1058,14 @@ CATATAN ADEGAN / PANEL PENTING:
     scheduleSessionSave();
   }
 
-  // Rendering
   function renderTabs() {
-    const promptTab = findPromptTab();
-    if (el.btnPromptTab) {
-      const isPromptActive = Boolean(promptTab && promptTab.id === state.activeTabId);
-      el.btnPromptTab.classList.toggle('active', isPromptActive);
-      el.btnPromptTab.title = promptTab
-        ? `Tab Khusus Prompt (${promptTab.path || promptTab.name})`
-        : 'Buka tab khusus Prompt (prth.txt)';
-      if (el.promptPinLabel) {
-        el.promptPinLabel.textContent = promptTab ? 'Prompt (prth.txt)' : 'Prompt';
-      }
-    }
-
     el.tabsContainer.innerHTML = '';
+    const activeTab = getActiveTab();
     for (const tab of state.tabs) {
-      if (isPromptTab(tab)) continue; // prth.txt tampil eksklusif di tab khusus Prompt sebelah kiri
+      if (isPromptTab(tab)) continue; // prth.txt tampil di Panel Kanan
 
       const btn = document.createElement('div');
-      btn.className = 'tab-item' + (tab.id === state.activeTabId ? ' active' : '');
+      btn.className = 'tab-item' + (activeTab && tab.id === activeTab.id ? ' active' : '');
       btn.draggable = true;
       btn.dataset.tabId = tab.id;
       btn.title = (tab.type === 'file' || tab.type === 'external') ? tab.path : 'Coretan belum disimpan (auto-save aktif)';
@@ -477,7 +1093,6 @@ CATATAN ADEGAN / PANEL PENTING:
 
       btn.addEventListener('click', () => switchTab(tab.id));
 
-      // Drag-and-drop reorder tab
       btn.addEventListener('dragstart', e => {
         state.dragTabId = tab.id;
         btn.classList.add('dragging');
@@ -559,19 +1174,27 @@ CATATAN ADEGAN / PANEL PENTING:
       const empty = document.createElement('div');
       empty.className = 'empty-list';
       empty.textContent = state.searchResults !== null
-        ? 'Tidak ada catatan yang cocok.'
-        : 'Folder masih kosong. Klik + untuk mulai nulis atau drag file teks/kode (.txt, .html, .js, dll) ke sini.';
+        ? 'Tidak ada naskah yang cocok.'
+        : 'Folder masih kosong. Klik tombol + di atas untuk mulai menulis.';
       el.fileList.appendChild(empty);
       return;
     }
 
     for (const f of list) {
       const item = document.createElement('div');
-      const isActive = activeTab && activeTab.type === 'file' && activeTab.path === f.path;
-      item.className = 'file-item' + (isActive ? ' active' : '');
+      const isPromptItem = isPromptFileName(f.name);
+      const isPromptMounted = isPromptItem && state.promptDoc.type === 'file' && normPath(state.promptDoc.path) === normPath(f.path) && !state.layout.rightCollapsed;
+      const isActive = !isPromptItem && activeTab && activeTab.type === 'file' && normPath(activeTab.path) === normPath(f.path);
+
+      item.className = 'file-item' + (isActive ? ' active' : (isPromptMounted ? ' prompt-mounted' : ''));
 
       const top = document.createElement('div');
       top.className = 'file-item-top';
+
+      const icon = document.createElement('span');
+      icon.className = 'file-item-icon';
+      icon.innerHTML = ICONS.file;
+      top.appendChild(icon);
 
       const name = document.createElement('div');
       name.className = 'file-item-name';
@@ -583,7 +1206,7 @@ CATATAN ADEGAN / PANEL PENTING:
 
       const btnRen = document.createElement('button');
       btnRen.className = 'file-act-btn';
-      btnRen.textContent = '✎';
+      btnRen.innerHTML = ICONS.edit;
       btnRen.title = 'Rename / Pindah folder';
       btnRen.addEventListener('click', e => {
         e.stopPropagation();
@@ -592,7 +1215,7 @@ CATATAN ADEGAN / PANEL PENTING:
 
       const btnDel = document.createElement('button');
       btnDel.className = 'file-act-btn del';
-      btnDel.textContent = '🗑';
+      btnDel.innerHTML = ICONS.trash;
       btnDel.title = 'Hapus file';
       btnDel.addEventListener('click', e => {
         e.stopPropagation();
@@ -633,34 +1256,58 @@ CATATAN ADEGAN / PANEL PENTING:
         item.appendChild(prev);
       }
 
-      item.addEventListener('click', () => openFileInTab(f.path));
+      item.addEventListener('click', () => {
+        if (isPromptItem) {
+          openPromptFileInRightPanel(f.path);
+        } else {
+          openFileInTab(f.path);
+        }
+      });
       el.fileList.appendChild(item);
+    }
+  }
+
+  async function openPromptFileInRightPanel(relPath) {
+    try {
+      const data = await api(`/api/note?path=${encodeURIComponent(relPath)}`);
+      await setPromptDocFromData('file', data.path, data.name, data.content, true);
+      if (state.layout.rightCollapsed) {
+        state.layout.rightCollapsed = false;
+        applyLayout();
+        saveLayout();
+      }
+      renderFileList();
+    } catch (err) {
+      showToast('Gagal membuka prth.txt: ' + err.message);
     }
   }
 
   function updateToolbarForTab() {
     const tab = getActiveTab();
     if (!tab) return;
+    if (el.topActiveTitle) el.topActiveTitle.textContent = inferTabTitle(tab);
+    updateBreadcrumb(tab);
+    updateDocSheetTitles(tab);
+
     if (tab.type === 'external') {
-      el.saveAsLabel.textContent = 'Simpan Salinan';
-      el.btnSaveAs.classList.remove('accent-btn');
+      el.saveAsLabel.textContent = 'Salinan';
+      el.btnSaveAs.classList.remove('primary-btn');
       el.btnRenameFile.classList.add('hidden');
       el.filePathBadge.textContent = tab.path;
-      el.saveStatus.textContent = 'Tersimpan langsung ke file asli';
+      setSaveIndicator('Tersimpan di file asli', 'saved');
     } else if (tab.type === 'file') {
-      el.saveAsLabel.textContent = 'Simpan Salinan';
-      el.btnSaveAs.classList.remove('accent-btn');
+      el.saveAsLabel.textContent = 'Salinan';
+      el.btnSaveAs.classList.remove('primary-btn');
       el.btnRenameFile.classList.remove('hidden');
       el.filePathBadge.textContent = tab.path;
-      el.saveStatus.textContent = 'Tersimpan';
+      setSaveIndicator('Tersimpan di PC', 'saved');
     } else {
-      el.saveAsLabel.textContent = `Simpan ke ${state.notesLabel}`;
-      el.btnSaveAs.classList.add('accent-btn');
+      el.saveAsLabel.textContent = `Simpan`;
+      el.btnSaveAs.classList.add('primary-btn');
       el.btnRenameFile.classList.add('hidden');
       el.filePathBadge.textContent = 'Coretan Tanpa Judul (auto-save)';
-      el.saveStatus.textContent = 'Coretan tersimpan otomatis';
+      setSaveIndicator('Tersimpan otomatis', 'saved');
     }
-    el.saveStatus.classList.remove('saving');
     const modeObj = TARGET_MODES.find(m => m.id === (tab.targetMode || 'free')) || TARGET_MODES[0];
     el.btnTargetMode.textContent = modeObj.label;
   }
@@ -670,7 +1317,15 @@ CATATAN ADEGAN / PANEL PENTING:
     if (!tab) return;
     const text = tab.content || '';
 
-    // Check if text is selected inside editor
+    const fullStats = calcVoStats(text);
+    const metaSummary = `${formatWords(fullStats.words)} · Estimasi VO ~${formatDurationLong(fullStats.seconds)}`;
+    if (el.readFooterSummary) {
+      el.readFooterSummary.textContent = metaSummary;
+    }
+    if (el.readPageMeta) {
+      el.readPageMeta.textContent = metaSummary;
+    }
+
     let targetText = text;
     let isSelection = false;
     if (state.viewMode === 'write' && el.editor.selectionEnd > el.editor.selectionStart) {
@@ -680,11 +1335,10 @@ CATATAN ADEGAN / PANEL PENTING:
 
     const stats = calcVoStats(targetText);
     el.selectionTag.classList.toggle('hidden', !isSelection);
-    el.statWords.textContent = `${stats.words} kata`;
+    el.statWords.textContent = formatWords(stats.words);
     el.statPauses.textContent = `${stats.pauses} jeda`;
-    el.statDuration.textContent = `⏱ ${formatDuration(stats.seconds)}`;
+    el.statDuration.textContent = `Estimasi VO ~${formatDurationLong(stats.seconds)}`;
 
-    // Target progress meter
     const mode = tab.targetMode || 'free';
     if (mode === 'shorts') {
       el.shortsMeter.classList.remove('hidden');
@@ -702,7 +1356,7 @@ CATATAN ADEGAN / PANEL PENTING:
       } else {
         el.shortsFill.style.background = 'var(--red)';
         el.shortsBadge.classList.add('shorts-over');
-        el.shortsBadge.textContent = `Lewat +${stats.seconds - 60}d!`;
+        el.shortsBadge.textContent = `Lewat +${stats.seconds - 60}d`;
       }
     } else if (mode === 'kepikiran') {
       el.shortsMeter.classList.remove('hidden');
@@ -711,15 +1365,15 @@ CATATAN ADEGAN / PANEL PENTING:
       el.shortsBadge.className = 'shorts-badge';
       if (stats.seconds < 180) {
         el.shortsFill.style.background = 'var(--accent)';
-        el.shortsBadge.textContent = '< 3 menit';
+        el.shortsBadge.textContent = '< 3 mnt';
       } else if (stats.seconds <= 480) {
         el.shortsFill.style.background = 'var(--green)';
         el.shortsBadge.classList.add('shorts-ok');
-        el.shortsBadge.textContent = 'Pas 3–8m';
+        el.shortsBadge.textContent = 'Pas 3–8 mnt';
       } else {
         el.shortsFill.style.background = 'var(--amber)';
         el.shortsBadge.classList.add('shorts-warn');
-        el.shortsBadge.textContent = '> 8 menit';
+        el.shortsBadge.textContent = '> 8 mnt';
       }
     } else {
       el.shortsMeter.classList.add('hidden');
@@ -768,231 +1422,107 @@ CATATAN ADEGAN / PANEL PENTING:
       const pill = document.createElement('button');
       pill.className = 'outline-pill';
       const shortTitle = cur.title.length > 34 ? cur.title.slice(0, 34) + '…' : cur.title;
-      pill.innerHTML = `<strong>${escapeHtml(shortTitle)}</strong> ${cur.dur}`;
+      pill.innerHTML = `<strong>${escapeHtml(shortTitle)}</strong><span>${cur.dur}</span>`;
       pill.addEventListener('click', () => {
         if (state.viewMode !== 'write') setViewMode('write');
         el.editor.focus();
         el.editor.setSelectionRange(cur.charOffset, cur.charOffset + cur.title.length);
-        const lineHeight = state.settings.fontSize * 1.72;
-        el.editor.scrollTop = Math.max(0, cur.lineIdx * lineHeight - 40);
+        const lineHeight = state.settings.fontSize * 1.65;
+        el.writeView.scrollTop = Math.max(0, cur.lineIdx * lineHeight + 50);
       });
       el.outlineStrip.appendChild(pill);
     }
   }
 
-  function escapeHtml(str) {
-    return str.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  }
-
-  // View Modes
-  function setViewMode(mode) {
-    stopAutoScroll();
-    state.viewMode = mode;
-    document.querySelectorAll('.mode-btn').forEach(b => {
-      b.classList.toggle('active', b.dataset.mode === mode);
-    });
-    el.writeView.classList.toggle('hidden', mode !== 'write');
-    el.promptView.classList.toggle('hidden', mode !== 'prompt');
-    el.readView.classList.toggle('hidden', mode !== 'read');
-
-    if (mode !== 'write') clearFindHighlights();
-    if (mode === 'prompt') renderPromptCards();
-    if (mode === 'read') renderReadView();
-    if (mode === 'write') {
-      if (isFindOpen()) runFind({ scroll: false });
-      else el.editor.focus();
-    } else if (mode === 'prompt' && isFindOpen()) {
-      runFind({ scroll: false });
-    }
-  }
-
-  function parsePromptBlocks(raw) {
-    const text = String(raw || '');
-    if (!text.trim()) return [];
-    return text.split(/\r?\n[ \t]*(?:---+|=\={2,})[ \t]*(?:\r?\n|$)/).map(b => b.replace(/^\r?\n+|\r?\n+$/g, ''));
-  }
-
-  function syncPromptBlocksToTab(blocks, saveImmediate = false) {
-    const tab = getActiveTab();
-    if (!tab) return;
-    tab.content = blocks.join('\n\n---\n\n');
-    el.editor.value = tab.content;
-    if (saveImmediate) saveTabContent(tab, true);
-    else scheduleContentSave();
-    scheduleStatsUpdate();
-  }
-
-  function renderPromptCards(focusIdx = -1, explicitBlocks = null) {
-    const tab = getActiveTab();
-    const blocks = Array.isArray(explicitBlocks) ? explicitBlocks : parsePromptBlocks((tab && tab.content) || '');
-    if (el.promptCountBadge) {
-      el.promptCountBadge.textContent = `${blocks.length} prompt`;
-    }
-
-    el.promptCards.innerHTML = '';
-    if (!blocks.length) {
-      el.promptCards.innerHTML = '<div class="empty-list">Belum ada prompt. Klik <strong>＋ Tambah Prompt</strong> di kanan atas untuk mulai menulis.</div>';
+  // ===========================
+  // View Modes: Edit & Clean Read Mode
+  // ===========================
+  function updateReadProgress() {
+    if (!el.readProgressFill || !el.readView || state.viewMode !== 'read') return;
+    const maxScroll = Math.max(0, el.readView.scrollHeight - el.readView.clientHeight);
+    if (maxScroll <= 0) {
+      el.readProgressFill.style.width = '0%';
       return;
     }
-
-    blocks.forEach((block, idx) => {
-      const firstLine = (block.split(/\r?\n/).find(l => l.trim()) || `Prompt Baru #${idx + 1}`).trim();
-      const card = document.createElement('div');
-      card.className = 'prompt-card';
-
-      const head = document.createElement('div');
-      head.className = 'prompt-card-head';
-
-      const title = document.createElement('div');
-      title.className = 'prompt-card-title';
-      title.textContent = `#${idx + 1} · ${firstLine}`;
-      head.appendChild(title);
-
-      const actions = document.createElement('div');
-      actions.className = 'prompt-card-actions';
-
-      const copyBtn = document.createElement('button');
-      copyBtn.className = 'prompt-copy-btn';
-      copyBtn.textContent = 'Copy';
-      copyBtn.addEventListener('click', async () => {
-        const curVal = textarea.value;
-        await navigator.clipboard.writeText(curVal);
-        copyBtn.textContent = 'Tersalin ✓';
-        showToast(`Prompt #${idx + 1} tersalin ke clipboard`);
-        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1400);
-      });
-      actions.appendChild(copyBtn);
-
-      const delBtn = document.createElement('button');
-      delBtn.className = 'prompt-del-btn';
-      delBtn.textContent = '🗑';
-      delBtn.title = `Hapus Prompt #${idx + 1}`;
-      delBtn.addEventListener('click', () => {
-        if (textarea.value.trim() && !confirm(`Hapus Prompt #${idx + 1}?`)) return;
-        blocks.splice(idx, 1);
-        syncPromptBlocksToTab(blocks, true);
-        renderPromptCards(-1, blocks);
-        showToast(`Prompt #${idx + 1} dihapus`);
-      });
-      actions.appendChild(delBtn);
-
-      head.appendChild(actions);
-
-      const textarea = document.createElement('textarea');
-      textarea.className = 'prompt-card-editor';
-      textarea.spellcheck = false;
-      textarea.placeholder = 'Tulis isi prompt di sini... otomatis tersimpan ke prth.txt';
-      textarea.value = block;
-      textarea.addEventListener('input', () => {
-        blocks[idx] = textarea.value;
-        const fl = (textarea.value.split(/\r?\n/).find(l => l.trim()) || `Prompt Baru #${idx + 1}`).trim();
-        title.textContent = `#${idx + 1} · ${fl}`;
-        syncPromptBlocksToTab(blocks);
-      });
-
-      card.appendChild(head);
-      card.appendChild(textarea);
-      el.promptCards.appendChild(card);
-
-      if (idx === focusIdx) {
-        setTimeout(() => {
-          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          textarea.focus();
-        }, 20);
-      }
-    });
+    const pct = clamp((el.readView.scrollTop / maxScroll) * 100, 0, 100);
+    el.readProgressFill.style.width = `${pct.toFixed(2)}%`;
   }
 
-  function addNewPromptCard() {
-    const tab = getActiveTab();
-    if (!tab) return;
-    const blocks = parsePromptBlocks(tab.content || '');
-    blocks.push('');
-    syncPromptBlocksToTab(blocks, true);
-    renderPromptCards(blocks.length - 1, blocks);
+  function setViewMode(mode) {
+    const next = mode === 'read' ? 'read' : 'write';
+    state.viewMode = next;
+
+    document.querySelectorAll('.mode-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.mode === next);
+    });
+
+    el.app.classList.toggle('mode-reading', next === 'read');
+    el.writeView.classList.toggle('hidden', next !== 'write');
+    el.readView.classList.toggle('hidden', next !== 'read');
+
+    if (next === 'read') {
+      closeFindBar({ restoreFocus: false });
+      renderReadView();
+      updateStatsAndOutline();
+      el.readView.scrollTop = 0;
+      requestAnimationFrame(updateReadProgress);
+    } else {
+      applyLayout();
+      autoResizeEditor();
+      if (isFindOpen()) runFind({ scroll: false });
+      else el.editor.focus();
+    }
   }
 
   function renderReadView() {
     const tab = getActiveTab();
     const raw = (tab && tab.content) || '';
-    const lines = raw.split(/\r?\n/);
     el.readContent.innerHTML = '';
-    el.readContent.style.fontSize = `${el.readFontSize.value}px`;
+    el.readContent.style.fontSize = `${state.layout.readFontSize}px`;
 
-    let idx = 0;
-    for (const line of lines) {
-      if (!line.trim()) {
-        const sp = document.createElement('div');
-        sp.className = 'read-spacer';
-        el.readContent.appendChild(sp);
-        continue;
-      }
-      const div = document.createElement('div');
-      div.className = 'read-line' + (/^BAGIAN\s+\d+/i.test(line.trim()) ? ' section-head' : '');
-      div.dataset.idx = idx;
-      div.textContent = line;
-      const myIdx = idx;
-      div.addEventListener('click', () => setActiveReadLine(myIdx));
-      el.readContent.appendChild(div);
-      idx++;
+    if (!raw.trim()) {
+      const empty = document.createElement('div');
+      empty.className = 'read-empty';
+      empty.textContent = 'Naskah masih kosong. Kembali ke mode Edit untuk mulai menulis.';
+      el.readContent.appendChild(empty);
+      return;
     }
-    state.activeReadIdx = 0;
-    setActiveReadLine(0, false);
-  }
 
-  function setActiveReadLine(idx, scroll = true) {
-    const nodes = el.readContent.querySelectorAll('.read-line');
-    if (!nodes.length) return;
-    const clamped = Math.max(0, Math.min(nodes.length - 1, idx));
-    state.activeReadIdx = clamped;
-    nodes.forEach((n, i) => n.classList.toggle('active', i === clamped));
-    if (scroll) {
-      nodes[clamped].scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }
+    const blocks = raw.split(/\r?\n\s*\r?\n+/);
+    for (const block of blocks) {
+      const cleaned = block.replace(/^\r?\n+|\r?\n+$/g, '');
+      if (!cleaned.trim()) continue;
 
-  function toggleAutoScroll() {
-    if (state.autoScrollActive) {
-      stopAutoScroll();
-    } else {
-      state.autoScrollActive = true;
-      state.lastScrollTs = performance.now();
-      state.autoScrollFloat = el.readContent.scrollTop;
-      el.btnAutoScroll.textContent = '⏸ Pause (Spasi)';
-      const step = ts => {
-        if (!state.autoScrollActive) return;
-        const dt = Math.min(0.1, Math.max(0, (ts - state.lastScrollTs) / 1000));
-        state.lastScrollTs = ts;
-        const pxPerSec = Number(el.scrollSpeed.value) || 28;
-        state.autoScrollFloat += pxPerSec * dt;
-        const maxScroll = Math.max(0, el.readContent.scrollHeight - el.readContent.clientHeight);
-        if (state.autoScrollFloat >= maxScroll) {
-          el.readContent.scrollTop = maxScroll;
-          stopAutoScroll();
-          return;
+      const trimmed = cleaned.trim();
+      const p = document.createElement('p');
+      p.className = 'read-paragraph';
+
+      if (/^\[[^\]]+\]$/.test(trimmed)) {
+        if (/(pause|musik|bgm|sfx|jeda|cut|fade)/i.test(trimmed)) {
+          p.classList.add('read-cue-muted');
+        } else {
+          p.classList.add('read-cue');
         }
-        el.readContent.scrollTop = Math.floor(state.autoScrollFloat);
-        state.autoScrollRaf = requestAnimationFrame(step);
-      };
-      state.autoScrollRaf = requestAnimationFrame(step);
+      } else if (/^BAGIAN\s+\d+/i.test(trimmed) && !trimmed.includes('\n')) {
+        p.classList.add('read-section');
+      }
+
+      p.textContent = cleaned;
+      el.readContent.appendChild(p);
     }
   }
 
-  function stopAutoScroll() {
-    state.autoScrollActive = false;
-    if (state.autoScrollRaf) cancelAnimationFrame(state.autoScrollRaf);
-    state.autoScrollRaf = null;
-    el.btnAutoScroll.textContent = '▶ Auto-Scroll (Spasi)';
-  }
-
-  // Tabs Operations
-  async function createNewDraftTab(initialContent = '', targetMode = 'free') {
+  // ===========================
+  // Tab Operations
+  // ===========================
+  async function createNewDraftTab(initialContent = '', targetMode = 'free', suggestedName = null) {
     await flushActiveSave();
     const tab = {
       id: genId('draft'),
       type: 'draft',
       path: null,
       name: null,
+      suggestedName: suggestedName || null,
       content: initialContent,
       targetMode
     };
@@ -1003,21 +1533,47 @@ CATATAN ADEGAN / PANEL PENTING:
     renderTabs();
     renderFileList();
     scheduleSessionSave();
+    if (state.viewMode !== 'write') setViewMode('write');
     el.editor.focus();
   }
 
   async function openExternalFile(absPath) {
-    const norm = s => String(s || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-    const normAbs = norm(absPath);
-    const normBase = norm(state.notesDir);
+    const normAbs = normPath(absPath);
+    const normBase = normPath(state.notesDir);
+
+    if (isPromptFileName(absPath)) {
+      try {
+        if (normBase && normAbs.startsWith(normBase + '/')) {
+          const rel = String(absPath).replace(/\\/g, '/').slice(normBase.length + 1);
+          await openPromptFileInRightPanel(rel);
+        } else {
+          const data = await api('/api/external/open', {
+            method: 'POST',
+            body: JSON.stringify({ path: absPath })
+          });
+          await setPromptDocFromData('external', data.path, data.name, data.content, true);
+          if (state.layout.rightCollapsed) {
+            state.layout.rightCollapsed = false;
+            applyLayout();
+            saveLayout();
+          }
+          showToast(`Kartu prompt dibuka: ${data.name}`);
+        }
+      } catch (err) {
+        showToast('Gagal membuka prth.txt: ' + err.message);
+      }
+      return;
+    }
+
     if (normBase && normAbs.startsWith(normBase + '/')) {
       const rel = String(absPath).replace(/\\/g, '/').slice(normBase.length + 1);
-      if (rel && !rel.includes('/')) {
+      if (rel) {
         await openFileInTab(rel);
         return;
       }
     }
-    const existing = state.tabs.find(t => t.type === 'external' && norm(t.path) === normAbs);
+
+    const existing = state.tabs.find(t => t.type === 'external' && normPath(t.path) === normAbs);
     if (existing) {
       await switchTab(existing.id);
       return;
@@ -1048,8 +1604,11 @@ CATATAN ADEGAN / PANEL PENTING:
   }
 
   async function openFileInTab(relPath) {
-    const norm = s => String(s || '').replace(/\\/g, '/').toLowerCase();
-    const existing = state.tabs.find(t => t.type === 'file' && norm(t.path) === norm(relPath));
+    if (isPromptFileName(relPath)) {
+      await openPromptFileInRightPanel(relPath);
+      return;
+    }
+    const existing = state.tabs.find(t => t.type === 'file' && normPath(t.path) === normPath(relPath));
     if (existing) {
       await switchTab(existing.id);
       return;
@@ -1077,6 +1636,16 @@ CATATAN ADEGAN / PANEL PENTING:
   }
 
   async function switchTab(tabId) {
+    const target = state.tabs.find(t => t.id === tabId);
+    if (!target) return;
+    if (isPromptTab(target)) {
+      if (state.layout.rightCollapsed) {
+        state.layout.rightCollapsed = false;
+        applyLayout();
+        saveLayout();
+      }
+      return;
+    }
     await flushActiveSave();
     state.activeTabId = tabId;
     applyActiveTabToEditor();
@@ -1108,14 +1677,14 @@ CATATAN ADEGAN / PANEL PENTING:
     }
 
     state.tabs.splice(idx, 1);
-    if (!state.tabs.length) {
+    const remainingNormal = state.tabs.filter(t => !isPromptTab(t));
+    if (!remainingNormal.length) {
       await createNewDraftTab();
       return;
     }
 
     if (state.activeTabId === tabId) {
-      const nextTab = state.tabs[Math.min(idx, state.tabs.length - 1)];
-      state.activeTabId = nextTab.id;
+      state.activeTabId = remainingNormal[Math.min(idx, remainingNormal.length - 1)].id;
     }
 
     applyActiveTabToEditor();
@@ -1127,25 +1696,23 @@ CATATAN ADEGAN / PANEL PENTING:
   function applyActiveTabToEditor() {
     const tab = getActiveTab();
     if (!tab) return;
+    if (state.activeTabId !== tab.id) state.activeTabId = tab.id;
     el.editor.value = tab.content || '';
     updateToolbarForTab();
     updateStatsAndOutline();
-    const isP = isPromptTab(tab);
-    if (el.modeSwitch) el.modeSwitch.classList.toggle('hidden', isP);
-    if (isP) {
-      setViewMode('prompt');
-    } else if (state.viewMode === 'prompt') {
-      setViewMode('write');
-    } else if (state.viewMode === 'read') {
+    autoResizeEditor();
+    if (state.viewMode === 'read') {
       renderReadView();
     }
-    if (!el.findBar.classList.contains('hidden')) {
+    if (isFindOpen()) {
       runFind({ scroll: false });
     }
   }
 
+  // ===========================
   // Modal: Save As / Rename
-  function openModal(mode, targetPath = null, defaultFolder = 'Naskah', defaultName = '') {
+  // ===========================
+  function openModal(mode, targetPath = null, defaultFolder = '', defaultName = '') {
     state.modalMode = mode;
     state.modalTargetPath = targetPath;
     el.modalTitle.textContent = mode === 'rename' ? 'Rename / Pindah Folder' : `Simpan ke ${state.notesLabel}`;
@@ -1182,7 +1749,7 @@ CATATAN ADEGAN / PANEL PENTING:
     const folder = el.modalFolder.value;
     const rawName = el.modalFilename.value.trim();
     if (!rawName) {
-      showToast('Isi nama file dulu bro');
+      showToast('Isi nama file dulu');
       return;
     }
 
@@ -1219,16 +1786,22 @@ CATATAN ADEGAN / PANEL PENTING:
             newName: rawName
           })
         });
-        const openTab = state.tabs.find(t => t.type === 'file' && t.path === state.modalTargetPath);
+        const openTab = state.tabs.find(t => t.type === 'file' && normPath(t.path) === normPath(state.modalTargetPath));
         if (openTab) {
           openTab.path = res.path;
           openTab.name = res.name;
+        }
+        if (state.promptDoc.type === 'file' && normPath(state.promptDoc.path) === normPath(state.modalTargetPath)) {
+          state.promptDoc.path = res.path;
+          state.promptDoc.name = res.name;
+          rememberPromptPath('file', res.path);
+          if (el.promptSourceLabel) el.promptSourceLabel.textContent = res.name;
         }
         await loadNotesIndex();
         updateToolbarForTab();
         renderTabs();
         scheduleSessionSave();
-        showToast(`Berhasil diubah jadi ${res.path}`);
+        showToast(`Diubah jadi ${res.path}`);
       }
       closeModal();
     } catch (err) {
@@ -1240,12 +1813,20 @@ CATATAN ADEGAN / PANEL PENTING:
     if (!confirm(`Hapus file "${relPath}" secara permanen?`)) return;
     try {
       await api(`/api/note?path=${encodeURIComponent(relPath)}`, { method: 'DELETE' });
-      const openTab = state.tabs.find(t => t.type === 'file' && t.path === relPath);
+      const openTab = state.tabs.find(t => t.type === 'file' && normPath(t.path) === normPath(relPath));
       if (openTab) {
-        openTab.type = 'draft';
-        openTab.path = null;
-        openTab.name = null;
-        await saveTabContent(openTab, true);
+        if (isPromptTab(openTab)) {
+          state.tabs = state.tabs.filter(t => t.id !== openTab.id);
+        } else {
+          openTab.type = 'draft';
+          openTab.path = null;
+          openTab.name = null;
+          await saveTabContent(openTab, true);
+        }
+      }
+      if (state.promptDoc.type === 'file' && normPath(state.promptDoc.path) === normPath(relPath)) {
+        state.promptDoc = { type: null, path: null, name: 'prth.txt', content: '', blocks: [], editingIdx: -1 };
+        renderPromptCards();
       }
       await loadNotesIndex();
       renderTabs();
@@ -1257,7 +1838,9 @@ CATATAN ADEGAN / PANEL PENTING:
     }
   }
 
-  // Find & Replace (mendukung Mode Tulis + Mode Prompt tanpa mencuri fokus input)
+  // ===========================
+  // Floating Find & Replace
+  // ===========================
   function isFindOpen() {
     return !el.findBar.classList.contains('hidden');
   }
@@ -1265,9 +1848,6 @@ CATATAN ADEGAN / PANEL PENTING:
   function syncBackdropMetrics() {
     if (!el.editorBackdrop || el.editorBackdrop.classList.contains('hidden')) return;
     el.editorBackdrop.style.fontSize = `${state.settings.fontSize}px`;
-    el.editorBackdrop.classList.toggle('mono', state.settings.fontMode === 'mono');
-    el.editorBackdrop.style.width = `${el.editor.clientWidth}px`;
-    el.editorBackdrop.scrollTop = el.editor.scrollTop;
   }
 
   function clearFindHighlights() {
@@ -1275,7 +1855,6 @@ CATATAN ADEGAN / PANEL PENTING:
       el.editorBackdrop.classList.add('hidden');
       el.editorBackdrop.innerHTML = '';
     }
-    el.editor.classList.remove('find-overlay-active');
     if (el.promptCards) {
       el.promptCards.querySelectorAll('.prompt-card').forEach(c => {
         c.classList.remove('find-hit', 'find-active');
@@ -1284,14 +1863,13 @@ CATATAN ADEGAN / PANEL PENTING:
   }
 
   function openFindBar({ focusReplace = false } = {}) {
-    const tab = getActiveTab();
-    if (state.viewMode === 'read' && !isPromptTab(tab)) {
+    if (state.viewMode === 'read') {
       setViewMode('write');
     }
     el.findBar.classList.remove('hidden');
+    el.btnToggleFind.classList.add('active');
 
-    // Isi otomatis kotak cari jika user sedang memblok teks pendek di editor
-    if (state.viewMode === 'write' && el.editor.selectionEnd > el.editor.selectionStart) {
+    if (el.editor.selectionEnd > el.editor.selectionStart) {
       const sel = el.editor.value.slice(el.editor.selectionStart, el.editor.selectionEnd);
       if (sel && !sel.includes('\n') && sel.length <= 120) {
         el.findInput.value = sel;
@@ -1308,39 +1886,44 @@ CATATAN ADEGAN / PANEL PENTING:
     runFind({ scroll: true });
   }
 
-  function closeFindBar() {
+  function closeFindBar({ restoreFocus = true } = {}) {
     el.findBar.classList.add('hidden');
+    el.btnToggleFind.classList.remove('active');
     state.findMatches = [];
     state.findIndex = -1;
     el.findCount.textContent = '0/0';
     el.findCount.classList.remove('no-match');
     clearFindHighlights();
-    if (state.viewMode === 'write') {
+    if (restoreFocus && state.viewMode === 'write') {
       el.editor.focus();
     }
   }
 
   function renderFindHighlights() {
     const q = el.findInput.value;
-    if (!isFindOpen() || !q || !state.findMatches.length) {
+    if (!isFindOpen() || !q) {
       clearFindHighlights();
       return;
     }
 
-    if (state.viewMode === 'prompt') {
-      if (el.editorBackdrop) el.editorBackdrop.classList.add('hidden');
-      el.editor.classList.remove('find-overlay-active');
-      const cards = Array.from(el.promptCards.querySelectorAll('.prompt-card'));
-      const hitCards = new Set(state.findMatches.map(m => m.cardIdx));
-      const activeMatch = state.findMatches[state.findIndex];
-      cards.forEach((c, idx) => {
-        c.classList.toggle('find-hit', hitCards.has(idx));
-        c.classList.toggle('find-active', Boolean(activeMatch && activeMatch.cardIdx === idx));
+    // Highlight matching prompt cards subtly in right panel when visible
+    if (!state.layout.rightCollapsed && el.promptCards) {
+      const needle = state.findCaseSensitive ? q : q.toLowerCase();
+      el.promptCards.querySelectorAll('.prompt-card').forEach((card, idx) => {
+        const block = state.promptDoc.blocks[idx] || '';
+        const hay = state.findCaseSensitive ? block : block.toLowerCase();
+        card.classList.toggle('find-hit', hay.includes(needle));
+        card.classList.remove('find-active');
       });
-      return;
     }
 
-    if (state.viewMode !== 'write' || !el.editorBackdrop) return;
+    if (!state.findMatches.length || state.viewMode !== 'write' || !el.editorBackdrop) {
+      if (el.editorBackdrop) {
+        el.editorBackdrop.classList.add('hidden');
+        el.editorBackdrop.innerHTML = '';
+      }
+      return;
+    }
 
     const text = el.editor.value;
     const qLen = q.length;
@@ -1348,43 +1931,27 @@ CATATAN ADEGAN / PANEL PENTING:
     let last = 0;
     for (let i = 0; i < state.findMatches.length; i++) {
       const m = state.findMatches[i];
-      if (m.start > last) {
-        html += escapeHtml(text.slice(last, m.start));
-      }
+      if (m.start > last) html += escapeHtml(text.slice(last, m.start));
       const cls = i === state.findIndex ? 'find-mark active' : 'find-mark';
       html += `<mark class="${cls}">${escapeHtml(text.slice(m.start, m.start + qLen))}</mark>`;
       last = m.start + qLen;
     }
-    if (last < text.length) {
-      html += escapeHtml(text.slice(last));
-    }
+    if (last < text.length) html += escapeHtml(text.slice(last));
     if (text.endsWith('\n')) html += '\n';
 
     el.editorBackdrop.innerHTML = html;
     el.editorBackdrop.classList.remove('hidden');
-    el.editor.classList.add('find-overlay-active');
     syncBackdropMetrics();
   }
 
   function scrollToActiveMatch() {
-    if (!state.findMatches.length || state.findIndex < 0) return;
-    const active = state.findMatches[state.findIndex];
-
-    if (state.viewMode === 'prompt') {
-      const cards = el.promptCards.querySelectorAll('.prompt-card');
-      const card = cards[active.cardIdx];
-      if (card) {
-        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-      return;
-    }
-
-    if (state.viewMode !== 'write' || !el.editorBackdrop) return;
+    if (!state.findMatches.length || state.findIndex < 0 || state.viewMode !== 'write' || !el.editorBackdrop) return;
     const mark = el.editorBackdrop.querySelector('.find-mark.active');
-    if (mark) {
-      const targetTop = Math.max(0, mark.offsetTop - (el.editor.clientHeight / 2) + (mark.offsetHeight / 2));
-      el.editor.scrollTop = targetTop;
-      el.editorBackdrop.scrollTop = el.editor.scrollTop;
+    if (mark && el.writeView) {
+      const containerRect = el.writeView.getBoundingClientRect();
+      const markRect = mark.getBoundingClientRect();
+      const nextTop = el.writeView.scrollTop + (markRect.top - containerRect.top) - (el.writeView.clientHeight / 2) + (markRect.height / 2);
+      el.writeView.scrollTop = Math.max(0, nextTop);
     }
   }
 
@@ -1402,36 +1969,23 @@ CATATAN ADEGAN / PANEL PENTING:
     }
 
     const needle = state.findCaseSensitive ? q : q.toLowerCase();
-
-    if (state.viewMode === 'prompt') {
-      const areas = Array.from(el.promptCards.querySelectorAll('.prompt-card-editor'));
-      areas.forEach((ta, cardIdx) => {
-        const hay = state.findCaseSensitive ? ta.value : ta.value.toLowerCase();
-        let pos = 0;
-        while ((pos = hay.indexOf(needle, pos)) !== -1) {
-          state.findMatches.push({ cardIdx, start: pos, end: pos + q.length });
-          pos += needle.length;
-        }
-      });
-    } else {
-      const hay = state.findCaseSensitive ? el.editor.value : el.editor.value.toLowerCase();
-      let pos = 0;
-      while ((pos = hay.indexOf(needle, pos)) !== -1) {
-        state.findMatches.push({ start: pos, end: pos + q.length });
-        pos += needle.length;
-      }
+    const hay = state.findCaseSensitive ? el.editor.value : el.editor.value.toLowerCase();
+    let pos = 0;
+    while ((pos = hay.indexOf(needle, pos)) !== -1) {
+      state.findMatches.push({ start: pos, end: pos + q.length });
+      pos += needle.length;
     }
 
     const len = state.findMatches.length;
     if (!len) {
       el.findCount.textContent = '0/0';
       el.findCount.classList.add('no-match');
-      clearFindHighlights();
+      renderFindHighlights();
       return;
     }
 
     el.findCount.classList.remove('no-match');
-    if (afterOffset >= 0 && state.viewMode === 'write') {
+    if (afterOffset >= 0) {
       const nextIdx = state.findMatches.findIndex(m => m.start >= afterOffset);
       state.findIndex = nextIdx !== -1 ? nextIdx : 0;
     } else if (preserveIndex && prevIdx >= 0) {
@@ -1466,28 +2020,6 @@ CATATAN ADEGAN / PANEL PENTING:
     }
     const rep = el.replaceInput.value;
     const m = state.findMatches[state.findIndex];
-
-    if (state.viewMode === 'prompt') {
-      const areas = Array.from(el.promptCards.querySelectorAll('.prompt-card-editor'));
-      const ta = areas[m.cardIdx];
-      if (!ta) {
-        runFind({ scroll: true });
-        return;
-      }
-      const slice = ta.value.slice(m.start, m.end);
-      const matchesSlice = state.findCaseSensitive
-        ? slice === q
-        : slice.toLowerCase() === q.toLowerCase();
-      if (!matchesSlice) {
-        runFind({ scroll: true });
-        return;
-      }
-      ta.value = ta.value.slice(0, m.start) + rep + ta.value.slice(m.end);
-      ta.dispatchEvent(new Event('input'));
-      runFind({ preserveIndex: true, scroll: true });
-      return;
-    }
-
     const curText = el.editor.value;
     const slice = curText.slice(m.start, m.end);
     const matchesSlice = state.findCaseSensitive
@@ -1498,9 +2030,10 @@ CATATAN ADEGAN / PANEL PENTING:
       return;
     }
 
-    const prevScroll = el.editor.scrollTop;
+    const prevScroll = el.writeView ? el.writeView.scrollTop : 0;
     el.editor.value = curText.slice(0, m.start) + rep + curText.slice(m.end);
-    el.editor.scrollTop = prevScroll;
+    autoResizeEditor();
+    if (el.writeView) el.writeView.scrollTop = prevScroll;
     const tab = getActiveTab();
     if (tab) {
       tab.content = el.editor.value;
@@ -1517,43 +2050,16 @@ CATATAN ADEGAN / PANEL PENTING:
     const rep = el.replaceInput.value;
     const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const regex = new RegExp(escaped, state.findCaseSensitive ? 'g' : 'gi');
-
-    if (state.viewMode === 'prompt') {
-      const areas = Array.from(el.promptCards.querySelectorAll('.prompt-card-editor'));
-      let total = 0;
-      const blocks = areas.map((ta, idx) => {
-        const matches = ta.value.match(regex);
-        if (matches && matches.length) {
-          total += matches.length;
-          ta.value = ta.value.replace(regex, () => rep);
-          const card = ta.closest('.prompt-card');
-          const titleEl = card && card.querySelector('.prompt-card-title');
-          if (titleEl) {
-            const fl = (ta.value.split(/\r?\n/).find(l => l.trim()) || `Prompt Baru #${idx + 1}`).trim();
-            titleEl.textContent = `#${idx + 1} · ${fl}`;
-          }
-        }
-        return ta.value;
-      });
-      if (!total) {
-        showToast('Tidak ada teks yang cocok');
-        return;
-      }
-      syncPromptBlocksToTab(blocks, true);
-      runFind({ scroll: false });
-      showToast(`${total} kecocokan diganti`);
-      return;
-    }
-
     const matches = el.editor.value.match(regex);
     const count = matches ? matches.length : 0;
     if (!count) {
       showToast('Tidak ada teks yang cocok');
       return;
     }
-    const prevScroll = el.editor.scrollTop;
+    const prevScroll = el.writeView ? el.writeView.scrollTop : 0;
     el.editor.value = el.editor.value.replace(regex, () => rep);
-    el.editor.scrollTop = prevScroll;
+    autoResizeEditor();
+    if (el.writeView) el.writeView.scrollTop = prevScroll;
     const tab = getActiveTab();
     if (tab) {
       tab.content = el.editor.value;
@@ -1565,13 +2071,15 @@ CATATAN ADEGAN / PANEL PENTING:
     showToast(`${count} kecocokan diganti`);
   }
 
+  // ===========================
   // Notes Index & Search
+  // ===========================
   async function loadNotesIndex() {
     try {
       const data = await api('/api/notes');
       state.notesDir = data.notesDir || '';
       state.notesLabel = data.notesLabel || 'Desktop';
-      el.locationLabel.textContent = `📁 ${state.notesLabel}`;
+      el.locationLabel.textContent = state.notesLabel;
       el.locationLabel.title = state.notesDir;
       state.folders = data.folders || [];
       state.files = data.files || [];
@@ -1605,28 +2113,38 @@ CATATAN ADEGAN / PANEL PENTING:
     }, 180);
   }
 
-  // Open dropped files as temporary draft tabs (never pollutes Desktop with duplicates)
   async function importTxtFiles(fileListObj) {
     const binaryRe = /\.(png|jpe?g|gif|webp|ico|bmp|mp4|mkv|avi|mov|mp3|wav|ogg|zip|rar|7z|exe|dll|pdf|docx?|xlsx?|pptx?|lnk)$/i;
     const files = Array.from(fileListObj || []).filter(f => !binaryRe.test(f.name));
     if (!files.length) {
-      showToast('File biner (gambar/video/exe/zip) tidak bisa dibuka sebagai teks');
+      showToast('File biner tidak bisa dibuka sebagai teks');
       return;
     }
     for (const file of files) {
       const text = await file.text();
-      await createNewDraftTab(text, detectTargetFromName(file.name));
+      await createNewDraftTab(text, detectTargetFromName(file.name), file.name);
     }
-    showToast(`${files.length} file dibuka sebagai tab coretan (untuk edit langsung di lokasi asli, pakai Buka File... atau Klik Kanan)`);
+    showToast(`${files.length} file dibuka sebagai tab coretan`);
   }
 
-  // Apply Editor Preferences
+  // ===========================
+  // Visual Settings
+  // ===========================
   function applyVisualSettings() {
+    const fm = ['sans', 'serif', 'mono'].includes(state.settings.fontMode) ? state.settings.fontMode : 'sans';
+    state.settings.fontMode = fm;
+    state.layout.fontMode = fm;
     el.editor.style.fontSize = `${state.settings.fontSize}px`;
-    el.editor.classList.toggle('mono', state.settings.fontMode === 'mono');
+    el.centerPanel.classList.remove('font-sans', 'font-serif', 'font-mono');
+    el.centerPanel.classList.add(`font-${fm}`);
+    if (el.btnFontMode) {
+      const fmObj = FONT_MODES.find(m => m.id === fm) || FONT_MODES[0];
+      el.btnFontMode.textContent = `Aa · ${fmObj.label}`;
+      el.btnFontMode.title = `Font aktif: ${fmObj.fullLabel} (klik untuk ganti)`;
+    }
+    autoResizeEditor();
     syncBackdropMetrics();
-    el.sidebar.classList.toggle('collapsed', !state.settings.sidebarOpen);
-    el.btnVoSettings.textContent = `⚙ ${state.settings.wpm} WPM`;
+    if (el.wpmBtnLabel) el.wpmBtnLabel.textContent = `${state.settings.wpm} WPM`;
     el.inputWpm.value = state.settings.wpm;
     el.valWpm.textContent = state.settings.wpm;
     el.inputPause.value = state.settings.pauseSec;
@@ -1635,23 +2153,35 @@ CATATAN ADEGAN / PANEL PENTING:
     el.valNewline.textContent = `${state.settings.newlineSec.toFixed(2)} dtk`;
   }
 
+  // ===========================
   // Event Wiring
+  // ===========================
   function bindEvents() {
+    bindSplitGutters();
+
     el.editor.addEventListener('input', () => {
       const tab = getActiveTab();
       if (!tab) return;
       tab.content = el.editor.value;
       updateActiveTabTitle();
+      autoResizeEditor();
       scheduleStatsUpdate();
       scheduleContentSave();
       if (isFindOpen()) runFind({ preserveIndex: true, scroll: false });
     });
-    el.editor.addEventListener('scroll', () => {
-      if (el.editorBackdrop && !el.editorBackdrop.classList.contains('hidden')) {
-        el.editorBackdrop.scrollTop = el.editor.scrollTop;
-      }
+
+    // Klik area kosong di dalam lembar kertas langsung memfokuskan editor
+    if (el.editorSheet) {
+      el.editorSheet.addEventListener('click', e => {
+        if (e.target === el.editor || e.target.closest('.doc-sheet-head')) return;
+        el.editor.focus();
+      });
+    }
+
+    window.addEventListener('resize', () => {
+      autoResizeEditor();
+      syncBackdropMetrics();
     });
-    window.addEventListener('resize', syncBackdropMetrics);
 
     const onSelectionMaybeChanged = () => {
       const key = `${el.editor.selectionStart}:${el.editor.selectionEnd}`;
@@ -1725,14 +2255,71 @@ CATATAN ADEGAN / PANEL PENTING:
       }
     });
 
-    el.btnNewTab.addEventListener('click', () => createNewDraftTab());
-
+    // Top bar toggles
     el.btnToggleSidebar.addEventListener('click', () => {
-      state.settings.sidebarOpen = !state.settings.sidebarOpen;
-      applyVisualSettings();
+      state.layout.leftCollapsed = !state.layout.leftCollapsed;
+      state.settings.sidebarOpen = !state.layout.leftCollapsed;
+      applyLayout();
+      saveLayout();
       scheduleSessionSave();
     });
 
+    el.btnTogglePromptPanel.addEventListener('click', () => {
+      state.layout.rightCollapsed = !state.layout.rightCollapsed;
+      applyLayout();
+      saveLayout();
+      renderFileList();
+    });
+
+    el.btnNewTab.addEventListener('click', () => createNewDraftTab());
+    if (el.btnTabsAdd) el.btnTabsAdd.addEventListener('click', () => createNewDraftTab());
+
+    // Prompt panel actions
+    el.btnAddPromptCard.addEventListener('click', addNewPromptCard);
+    el.btnAttachPromptFile.addEventListener('click', attachPromptFileDialog);
+
+    // Mode switcher
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => setViewMode(btn.dataset.mode));
+    });
+
+    // Read Mode width switcher (separate from Mode Edit in localStorage)
+    document.querySelectorAll('.read-width-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.layout.readWidth = btn.dataset.readWidth || 'wide';
+        applyLayout();
+        saveLayout();
+        requestAnimationFrame(updateReadProgress);
+      });
+    });
+
+    // Read Mode theme dots (Gelap Hangat / Sepia Gelap / Kertas Terang)
+    document.querySelectorAll('.read-theme-dot').forEach(dot => {
+      dot.addEventListener('click', () => {
+        state.layout.readTheme = dot.dataset.readTheme || 'warm-dark';
+        applyLayout();
+        saveLayout();
+      });
+    });
+
+    // Read Mode font size controls (separate from Mode Edit, range 16px-32px)
+    el.btnReadFontDown.addEventListener('click', () => {
+      state.layout.readFontSize = clamp(state.layout.readFontSize - 1, 16, 32);
+      applyLayout();
+      saveLayout();
+      requestAnimationFrame(updateReadProgress);
+    });
+    el.btnReadFontUp.addEventListener('click', () => {
+      state.layout.readFontSize = clamp(state.layout.readFontSize + 1, 16, 32);
+      applyLayout();
+      saveLayout();
+      requestAnimationFrame(updateReadProgress);
+    });
+
+    // Reading progress bar tracking
+    el.readView.addEventListener('scroll', updateReadProgress, { passive: true });
+
+    // Sidebar controls
     el.sidebarSearch.addEventListener('input', handleSidebarSearch);
     el.btnClearSearch.addEventListener('click', () => {
       el.sidebarSearch.value = '';
@@ -1761,6 +2348,7 @@ CATATAN ADEGAN / PANEL PENTING:
         const res = await api('/api/config', { method: 'POST', body: JSON.stringify(body) });
         state.activeFolderFilter = 'ALL';
         await loadNotesIndex();
+        await loadPromptDoc();
         showToast(`Lokasi diubah ke ${res.notesLabel}`);
       } catch (err) {
         showToast(err.message);
@@ -1798,11 +2386,16 @@ CATATAN ADEGAN / PANEL PENTING:
       e.target.value = '';
     });
 
+    // Save / Rename modal
     el.btnSaveAs.addEventListener('click', () => {
       const tab = getActiveTab();
       if (!tab) return;
-      const suggestedFolder = '';
-      const suggestedName = tab.type === 'file' ? tab.name : `${inferTabTitle(tab).replace(/…$/, '')}.txt`;
+      const suggestedFolder = tab.type === 'file' && tab.path && tab.path.includes('/')
+        ? tab.path.split('/').slice(0, -1).join('/')
+        : '';
+      const suggestedName = ((tab.type === 'file' || tab.type === 'external') && tab.name)
+        ? tab.name
+        : (tab.suggestedName || `${inferTabTitle(tab).replace(/[…<>:"/\\|?*]/g, '') || 'naskah'}.txt`);
       openModal('saveAs', null, suggestedFolder, suggestedName);
     });
 
@@ -1852,55 +2445,42 @@ CATATAN ADEGAN / PANEL PENTING:
     });
 
     document.addEventListener('click', e => {
-      if (!el.templateDropdown.contains(e.target) && e.target !== el.btnTemplateMenu) {
+      if (!el.templateDropdown.contains(e.target) && !el.btnTemplateMenu.contains(e.target)) {
         el.templateDropdown.classList.add('hidden');
       }
-      if (!el.voPopover.contains(e.target) && e.target !== el.btnVoSettings) {
+      if (!el.voPopover.contains(e.target) && !el.btnVoSettings.contains(e.target)) {
         el.voPopover.classList.add('hidden');
       }
     });
 
-    // View Modes
-    document.querySelectorAll('.mode-btn').forEach(btn => {
-      btn.addEventListener('click', () => setViewMode(btn.dataset.mode));
-    });
-    if (el.btnAddPromptCard) el.btnAddPromptCard.addEventListener('click', addNewPromptCard);
-    el.btnExitRead.addEventListener('click', () => setViewMode('write'));
-
-    // Teleprompter controls
-    el.btnAutoScroll.addEventListener('click', toggleAutoScroll);
-    if (el.btnPromptTab) {
-      el.btnPromptTab.addEventListener('click', openOrSwitchPromptTab);
-    }
-    if (el.scrollSpeed && el.scrollSpeedVal) {
-      el.scrollSpeedVal.textContent = el.scrollSpeed.value;
-      el.scrollSpeed.addEventListener('input', () => {
-        el.scrollSpeedVal.textContent = el.scrollSpeed.value;
+    // Page width switcher (Sedang / Luas / Penuh)
+    document.querySelectorAll('.width-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.layout.pageWidth = btn.dataset.width || 'wide';
+        applyLayout();
+        saveLayout();
+        autoResizeEditor();
       });
-    }
-    el.readContent.addEventListener('wheel', () => {
-      if (state.autoScrollActive) state.autoScrollFloat = el.readContent.scrollTop;
-    }, { passive: true });
-    el.readContent.addEventListener('pointerdown', () => {
-      if (state.autoScrollActive) state.autoScrollFloat = el.readContent.scrollTop;
-    }, { passive: true });
-    el.readFontSize.addEventListener('input', () => {
-      el.readContent.style.fontSize = `${el.readFontSize.value}px`;
     });
 
-    // Font Controls
+    // Editor font controls (Sans -> Buku Serif -> Mono)
     el.btnFontMode.addEventListener('click', () => {
-      state.settings.fontMode = state.settings.fontMode === 'sans' ? 'mono' : 'sans';
+      const curIdx = FONT_MODES.findIndex(m => m.id === state.settings.fontMode);
+      const next = FONT_MODES[(curIdx + 1) % FONT_MODES.length];
+      state.settings.fontMode = next.id;
+      state.layout.fontMode = next.id;
       applyVisualSettings();
+      saveLayout();
       scheduleSessionSave();
+      showToast(`Font: ${next.fullLabel}`);
     });
     el.btnFontDown.addEventListener('click', () => {
-      state.settings.fontSize = Math.max(12, state.settings.fontSize - 1);
+      state.settings.fontSize = Math.max(12, state.settings.fontSize - 0.5);
       applyVisualSettings();
       scheduleSessionSave();
     });
     el.btnFontUp.addEventListener('click', () => {
-      state.settings.fontSize = Math.min(24, state.settings.fontSize + 1);
+      state.settings.fontSize = Math.min(26, state.settings.fontSize + 0.5);
       applyVisualSettings();
       scheduleSessionSave();
     });
@@ -1908,14 +2488,20 @@ CATATAN ADEGAN / PANEL PENTING:
     el.btnCopyAll.addEventListener('click', async () => {
       const tab = getActiveTab();
       if (!tab) return;
-      await navigator.clipboard.writeText(tab.content || '');
-      showToast('Seluruh teks tersalin ✓');
+      try {
+        await navigator.clipboard.writeText(tab.content || '');
+        showToast('Seluruh naskah tersalin');
+      } catch {
+        showToast('Gagal menyalin');
+      }
     });
 
     el.btnExportTxt.addEventListener('click', () => {
       const tab = getActiveTab();
       if (!tab) return;
-      const fname = (tab.type === 'file' || tab.type === 'external') ? tab.name : `${inferTabTitle(tab).replace(/[<>:"/\\|?*…]/g, '') || 'catatan'}.txt`;
+      const fname = ((tab.type === 'file' || tab.type === 'external') && tab.name)
+        ? tab.name
+        : (tab.suggestedName || `${inferTabTitle(tab).replace(/[<>:"/\\|?*…]/g, '') || 'naskah'}.txt`);
       const blob = new Blob([tab.content || ''], { type: 'text/plain;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -1929,14 +2515,12 @@ CATATAN ADEGAN / PANEL PENTING:
       if (isFindOpen()) closeFindBar();
       else openFindBar({ focusReplace: false });
     });
-    el.btnCloseFind.addEventListener('click', closeFindBar);
-    if (el.btnFindCase) {
-      el.btnFindCase.addEventListener('click', () => {
-        state.findCaseSensitive = !state.findCaseSensitive;
-        el.btnFindCase.classList.toggle('active', state.findCaseSensitive);
-        runFind({ scroll: true });
-      });
-    }
+    el.btnCloseFind.addEventListener('click', () => closeFindBar());
+    el.btnFindCase.addEventListener('click', () => {
+      state.findCaseSensitive = !state.findCaseSensitive;
+      el.btnFindCase.classList.toggle('active', state.findCaseSensitive);
+      runFind({ scroll: true });
+    });
     el.findInput.addEventListener('input', () => runFind({ scroll: true }));
     el.findInput.addEventListener('keydown', e => {
       if (e.key === 'Enter') {
@@ -1992,7 +2576,7 @@ CATATAN ADEGAN / PANEL PENTING:
     el.inputPause.addEventListener('input', onVoSettingChange);
     el.inputNewline.addEventListener('input', onVoSettingChange);
 
-    // Drag & Drop file dari Windows Explorer saja (tidak mengganggu drag geser tab / drag teks)
+    // Drag & Drop external files from Explorer
     let dragDepth = 0;
     const isExternalFileDrag = e => !state.dragTabId && e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
     window.addEventListener('dragenter', e => {
@@ -2025,18 +2609,14 @@ CATATAN ADEGAN / PANEL PENTING:
       const ctrl = e.ctrlKey || e.metaKey;
       if (ctrl && e.key.toLowerCase() === 's') {
         e.preventDefault();
+        if (state.promptSaveTimer) await savePromptDocNow(true);
         const tab = getActiveTab();
         if (!tab) return;
-        if (e.shiftKey || tab.type === 'draft') {
-          if (e.shiftKey) {
-            el.btnSaveAs.click();
-          } else {
-            await saveTabContent(tab);
-            showToast('Coretan tersimpan otomatis ✓');
-          }
+        if (e.shiftKey) {
+          el.btnSaveAs.click();
         } else {
           await saveTabContent(tab);
-          showToast('File tersimpan ✓');
+          showToast('Tersimpan');
         }
       } else if (ctrl && e.key.toLowerCase() === 'f') {
         e.preventDefault();
@@ -2044,64 +2624,70 @@ CATATAN ADEGAN / PANEL PENTING:
       } else if (ctrl && e.key.toLowerCase() === 'h') {
         e.preventDefault();
         openFindBar({ focusReplace: true });
-      } else if (e.key === 'Escape' && isFindOpen() && el.modalBackdrop.classList.contains('hidden')) {
-        e.preventDefault();
-        closeFindBar();
+      } else if (e.key === 'Escape') {
+        if (!el.modalBackdrop.classList.contains('hidden')) {
+          e.preventDefault();
+          closeModal();
+        } else if (isFindOpen()) {
+          e.preventDefault();
+          closeFindBar();
+        } else if (state.viewMode === 'read') {
+          e.preventDefault();
+          setViewMode('write');
+        }
       } else if ((ctrl || e.altKey) && e.key.toLowerCase() === 'n') {
         e.preventDefault();
         createNewDraftTab();
       } else if (ctrl && e.key.toLowerCase() === 'b') {
         e.preventDefault();
-        el.btnToggleSidebar.click();
+        if (state.viewMode === 'write') el.btnToggleSidebar.click();
       } else if (e.key === 'F9') {
         e.preventDefault();
         setViewMode(state.viewMode === 'read' ? 'write' : 'read');
-      } else if (state.viewMode === 'read') {
-        if (e.key === 'Escape') {
-          setViewMode('write');
-        } else if (e.key === ' ') {
-          e.preventDefault();
-          toggleAutoScroll();
-        } else if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          setActiveReadLine(state.activeReadIdx + 1);
-        } else if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          setActiveReadLine(state.activeReadIdx - 1);
-        }
       }
     });
 
     // Shutdown cleanly
     el.btnShutdown.addEventListener('click', async () => {
+      await flushActiveSave();
       const tab = getActiveTab();
       if (tab) await saveTabContent(tab, true);
+      if (state.promptDoc.path) await savePromptDocNow(true);
       await saveSessionNow();
       try {
         await api('/api/shutdown', { method: 'POST' });
       } catch {
         // ignore
       }
-      document.body.innerHTML = '<div style="display:flex;height:100vh;align-items:center;justify-content:center;background:#0b132b;color:#92a6cc;font-family:Segoe UI,sans-serif;font-size:15px;">Yora Script sudah dimatikan dengan aman. Tab ini bisa ditutup.</div>';
+      document.body.innerHTML = '<div style="display:flex;height:100vh;align-items:center;justify-content:center;background:#121418;color:#8F98A8;font-family:Segoe UI,system-ui,sans-serif;font-size:14px;">Yora Script sudah dimatikan dengan aman. Jendela ini bisa ditutup.</div>';
       window.close();
     });
 
-    // Flush unsaved data if window closed directly
+    // Flush unsaved data on close
     window.addEventListener('beforeunload', () => {
       const tab = getActiveTab();
-      if (!tab) return;
-      const endpoint = tab.type === 'external' && tab.path
-        ? '/api/external/save'
-        : (tab.type === 'file' && tab.path ? '/api/note' : '/api/draft');
-      const payload = (tab.type === 'external' || tab.type === 'file') && tab.path
-        ? { path: tab.path, content: tab.content }
-        : { id: tab.id, content: tab.content };
-      navigator.sendBeacon(endpoint, new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+      if (tab) {
+        const endpoint = tab.type === 'external' && tab.path
+          ? '/api/external/save'
+          : (tab.type === 'file' && tab.path ? '/api/note' : '/api/draft');
+        const payload = (tab.type === 'external' || tab.type === 'file') && tab.path
+          ? { path: tab.path, content: tab.content }
+          : { id: tab.id, content: tab.content };
+        navigator.sendBeacon(endpoint, new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+      }
+      if (state.promptDoc.type && state.promptDoc.path && state.promptSaveTimer) {
+        const pEndpoint = state.promptDoc.type === 'external' ? '/api/external/save' : '/api/note';
+        const pPayload = { path: state.promptDoc.path, content: state.promptDoc.blocks.join('\n\n---\n\n') };
+        navigator.sendBeacon(pEndpoint, new Blob([JSON.stringify(pPayload)], { type: 'application/json' }));
+      }
     });
   }
 
-  // Boot & Restore Session (including unsaved drafts!)
+  // ===========================
+  // Boot & Restore Session
+  // ===========================
   async function init() {
+    const hasSavedLayout = loadLayout();
     bindEvents();
     await loadNotesIndex();
 
@@ -2110,7 +2696,15 @@ CATATAN ADEGAN / PANEL PENTING:
       if (session.settings) {
         Object.assign(state.settings, session.settings);
       }
+      // Prefer localStorage fontMode if previously saved by user
+      if (hasSavedLayout && ['sans', 'serif', 'mono'].includes(state.layout.fontMode)) {
+        state.settings.fontMode = state.layout.fontMode;
+      }
+      if (!hasSavedLayout && typeof state.settings.sidebarOpen === 'boolean') {
+        state.layout.leftCollapsed = !state.settings.sidebarOpen;
+      }
       applyVisualSettings();
+      applyLayout();
 
       const restoredTabs = [];
       for (const t of session.tabs || []) {
@@ -2126,7 +2720,7 @@ CATATAN ADEGAN / PANEL PENTING:
               targetMode: t.targetMode || detectTargetFromName(note.name)
             });
           } catch {
-            // file might have been deleted externally; skip cleanly
+            // deleted externally
           }
         } else if (t.type === 'external' && t.path) {
           try {
@@ -2143,7 +2737,7 @@ CATATAN ADEGAN / PANEL PENTING:
               targetMode: t.targetMode || detectTargetFromName(ext.name)
             });
           } catch {
-            // external file moved/deleted; skip
+            // moved/deleted externally
           }
         } else if (t.type === 'draft' && t.id) {
           const draft = await api(`/api/draft?id=${encodeURIComponent(t.id)}`).catch(() => ({ content: '' }));
@@ -2158,11 +2752,13 @@ CATATAN ADEGAN / PANEL PENTING:
         }
       }
 
-      if (restoredTabs.length) {
-        state.tabs = restoredTabs;
-        state.activeTabId = restoredTabs.some(t => t.id === session.activeTabId)
-          ? session.activeTabId
-          : restoredTabs[0].id;
+      state.tabs = restoredTabs;
+      await loadPromptDoc();
+
+      const editableTabs = state.tabs.filter(t => !isPromptTab(t));
+      if (editableTabs.length) {
+        const savedActive = editableTabs.find(t => t.id === session.activeTabId);
+        state.activeTabId = savedActive ? savedActive.id : editableTabs[0].id;
         applyActiveTabToEditor();
         renderTabs();
         renderFileList();
@@ -2171,6 +2767,8 @@ CATATAN ADEGAN / PANEL PENTING:
       }
     } catch {
       applyVisualSettings();
+      applyLayout();
+      await loadPromptDoc();
       await createNewDraftTab();
     }
   }

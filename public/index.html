@@ -5,74 +5,210 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Yora Script</title>
   <link rel="icon" type="image/x-icon" href="favicon.ico">
-  <link rel="stylesheet" href="style.css?v=183">
+  <link rel="stylesheet" href="style.css?v=204">
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- Top Tab Bar (Windows 11 Notepad style) -->
-    <header class="tab-bar">
-      <div class="tab-bar-left">
-        <button id="btnToggleSidebar" class="icon-btn" title="Buka/Tutup Sidebar (Ctrl+B)">☰</button>
-        <div class="brand-pill" title="Yora Script v1.8.3">
-          <span class="brand-dot"></span>
-          <span>YORA SCRIPT</span>
-          <small class="brand-ver">v1.8.3</small>
-        </div>
-        <button id="btnPromptTab" class="prompt-pin-tab" title="Tab Khusus Prompt (prth.txt)">
-          <span class="prompt-pin-icon">⚡</span>
-          <span id="promptPinLabel">Prompt</span>
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div class="top-bar-left">
+        <button id="btnToggleSidebar" class="top-icon-btn" title="Buka/Tutup Panel Proyek (Ctrl+B)" aria-label="Toggle Panel Proyek">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="2"/>
+            <line x1="9" y1="4" x2="9" y2="20"/>
+          </svg>
         </button>
-        <span class="tab-bar-sep" aria-hidden="true"></span>
-        <div id="tabsContainer" class="tabs-container"></div>
-        <button id="btnNewTab" class="new-tab-btn" title="Tab Baru Tanpa Judul (Ctrl+N)">＋</button>
+
+        <div class="brand" title="Yora Script v2.0.4">
+          <svg class="brand-logo" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4.5 5.2L10.3 13.4V19.2H13.7V13.4L19.5 5.2H15.8L12 10.7L8.2 5.2H4.5Z" fill="#62C4F5"/>
+            <path d="M4.5 5.2H8.2L12 10.7L10.3 13.4L4.5 5.2Z" fill="#9BD9F9" fill-opacity="0.45"/>
+          </svg>
+          <span class="brand-name">Yora Script</span>
+        </div>
+
+        <span class="top-divider" aria-hidden="true"></span>
+        <span id="topActiveTitle" class="top-active-title">Coretan Tanpa Judul</span>
       </div>
-      <div class="tab-bar-right">
-        <button id="btnShutdown" class="icon-btn danger-btn" title="Simpan & Matikan Yora Script">⏻</button>
+
+      <div class="top-bar-center">
+        <div id="modeSwitch" class="mode-switch" role="group" aria-label="Mode tampilan">
+          <button class="mode-btn active" data-mode="write" title="Mode Edit (F9)">
+            <span class="mode-dot" aria-hidden="true"></span>
+            <span>Edit</span>
+          </button>
+          <button class="mode-btn" data-mode="read" title="Mode Baca (F9)">
+            <span class="mode-dot" aria-hidden="true"></span>
+            <span>Mode Baca</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="top-bar-right">
+        <!-- Read Mode Width, Theme & Font Controls (visible only in Mode Baca) -->
+        <div id="readWidthControls" class="read-width-controls hidden" role="group" aria-label="Lebar teks Mode Baca">
+          <button class="read-width-btn" data-read-width="medium" title="Sedang (760px)">Sedang</button>
+          <button class="read-width-btn active" data-read-width="wide" title="Luas (960px)">Luas</button>
+          <button class="read-width-btn" data-read-width="spacious" title="Lega (1200px)">Lega</button>
+        </div>
+        <div id="readThemeControls" class="read-theme-controls hidden" role="group" aria-label="Tema kertas Mode Baca">
+          <button class="read-theme-dot active" data-read-theme="warm-dark" title="Gelap Hangat (#161618)" aria-label="Gelap Hangat"></button>
+          <button class="read-theme-dot" data-read-theme="sepia-dark" title="Sepia Gelap / Malam (#1E1B18)" aria-label="Sepia Gelap"></button>
+          <button class="read-theme-dot" data-read-theme="paper-light" title="Kertas Terang Lembut (#F4F1EA)" aria-label="Kertas Terang Lembut"></button>
+        </div>
+        <div id="readFontControls" class="read-font-controls hidden" role="group" aria-label="Ukuran teks Mode Baca">
+          <button id="btnReadFontDown" class="read-size-btn" title="Kecilkan font baca">A-</button>
+          <span id="readFontVal" class="read-size-val">22px</span>
+          <button id="btnReadFontUp" class="read-size-btn" title="Besarkan font baca">A+</button>
+        </div>
+
+        <!-- Saved indicator (Edit mode) -->
+        <span id="topSaveBadge" class="top-save-badge" title="Status penyimpanan">
+          <span class="save-dot" aria-hidden="true"></span>
+          <span id="topSaveText">Tersimpan</span>
+        </span>
+
+        <!-- Find Trigger -->
+        <button id="btnToggleFind" class="top-search-btn" title="Cari &amp; Ganti (Ctrl+F)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"/>
+            <line x1="20" y1="20" x2="16.2" y2="16.2"/>
+          </svg>
+          <span>Cari</span>
+        </button>
+
+        <!-- Toggle Right Prompt Panel -->
+        <button id="btnTogglePromptPanel" class="top-icon-btn" title="Buka/Tutup Panel Kartu Prompt" aria-label="Toggle Panel Kartu Prompt">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="2"/>
+            <line x1="15" y1="4" x2="15" y2="20"/>
+          </svg>
+        </button>
+
+        <!-- Shutdown Server -->
+        <button id="btnShutdown" class="top-icon-btn danger-btn" title="Simpan &amp; Tutup Server" aria-label="Tutup Server">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v8"/>
+            <path d="M6.4 6.6a8 8 0 1 0 11.2 0"/>
+          </svg>
+        </button>
       </div>
     </header>
 
-    <!-- Main Body -->
-    <div class="main-body">
-      <!-- Collapsible Sidebar -->
-      <aside id="sidebar" class="sidebar">
-        <div class="sidebar-header">
-          <div class="location-bar">
-            <span id="locationLabel" class="location-label" title="Lokasi penyimpanan file">📁 Desktop</span>
-            <div class="location-actions">
-              <button id="btnOpenFolder" class="mini-icon-btn" title="Buka folder di Windows Explorer">📂</button>
-              <button id="btnChangeLocation" class="mini-icon-btn" title="Ganti folder penyimpanan">⚙</button>
-            </div>
-          </div>
-          <div class="search-box">
-            <span class="search-icon">⌕</span>
-            <input id="sidebarSearch" type="text" placeholder="Cari judul atau isi..." autocomplete="off">
-            <button id="btnClearSearch" class="clear-search-btn hidden" title="Bersihkan">×</button>
+    <!-- Ultra-thin Reading Progress Bar (visible only in Mode Baca) -->
+    <div id="readProgressTrack" class="read-progress-track hidden" aria-hidden="true">
+      <div id="readProgressFill" class="read-progress-fill"></div>
+    </div>
+
+    <!-- Main 3-Pane Floating Docked Studio -->
+    <main id="studioShell" class="studio-shell">
+      <!-- LEFT PANEL: Daftar Naskah / Proyek -->
+      <aside id="sidebar" class="panel panel-left">
+        <div class="panel-head">
+          <span class="panel-label">Proyek</span>
+          <div class="panel-head-actions">
+            <button id="btnNewFolder" class="mini-icon-btn" title="Buat Folder Baru" aria-label="Buat Folder Baru">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>
+                <line x1="12" y1="10.5" x2="12" y2="15.5"/>
+                <line x1="9.5" y1="13" x2="14.5" y2="13"/>
+              </svg>
+            </button>
+            <button id="btnNewTab" class="mini-icon-btn" title="Naskah Baru (Ctrl+N)" aria-label="Naskah Baru">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"/>
+                <line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+            </button>
           </div>
         </div>
 
-        <div id="folderFilters" class="folder-filters"></div>
+        <div class="sidebar-search-wrap">
+          <svg class="search-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"/>
+            <line x1="20" y1="20" x2="16.2" y2="16.2"/>
+          </svg>
+          <input id="sidebarSearch" type="text" placeholder="Cari naskah..." autocomplete="off">
+          <button id="btnClearSearch" class="clear-search-btn hidden" title="Bersihkan pencarian" aria-label="Bersihkan">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+
+        <div id="folderFilters" class="folder-filters hidden"></div>
 
         <div id="fileList" class="file-list"></div>
 
-        <div class="sidebar-footer">
-          <button id="btnNewFolder" class="sidebar-action-btn">+ Folder</button>
-          <button id="btnImportTxt" class="sidebar-action-btn">Buka File...</button>
-          <input id="fileImportInput" type="file" accept=".txt,.md,.html,.htm,.css,.js,.ts,.json,.xml,.svg,.csv,.log,.ini,.cfg,.yml,.yaml,.bat,.vbs,.ps1,.sh,.py,.sql,.srt,.vtt,.ass,text/*" multiple class="hidden">
+        <div class="panel-foot left-foot">
+          <div class="left-foot-row">
+            <button id="btnOpenFolder" class="location-btn" title="Buka folder di Windows Explorer">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>
+              </svg>
+              <span id="locationLabel">Desktop</span>
+            </button>
+            <div class="left-foot-actions">
+              <button id="btnImportTxt" class="mini-icon-btn" title="Buka File Eksternal..." aria-label="Buka File Eksternal">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/>
+                  <polyline points="14 3 14 8 19 8"/>
+                  <line x1="12" y1="12" x2="12" y2="17"/>
+                  <polyline points="9.5 14.5 12 12 14.5 14.5"/>
+                </svg>
+              </button>
+              <button id="btnChangeLocation" class="mini-icon-btn" title="Ganti Folder Penyimpanan" aria-label="Ganti Folder Penyimpanan">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="3"/>
+                  <path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="left-foot-meta">
+            <span class="meta-ver">v2.0.4</span>
+            <span class="meta-local">Lokal</span>
+          </div>
+          <input id="fileImportInput" type="file" accept=".txt,.md,.mdx,.html,.htm,.css,.scss,.sass,.less,.js,.mjs,.cjs,.ts,.tsx,.jsx,.vue,.svelte,.json,.jsonc,.xml,.svg,.csv,.tsv,.log,.ini,.cfg,.conf,.env,.yml,.yaml,.toml,.bat,.cmd,.vbs,.ps1,.sh,.py,.php,.rb,.go,.rs,.java,.kt,.c,.cpp,.h,.cs,.sql,.srt,.vtt,.ass,.sub,.reg,.properties,.webmanifest,.editorconfig,.gitignore,text/*" multiple class="hidden">
         </div>
       </aside>
 
-      <!-- Workspace Area -->
-      <main class="workspace">
-        <!-- Slim Toolbar -->
-        <div class="toolbar">
-          <div class="toolbar-left">
-            <button id="btnSaveAs" class="tool-btn accent-btn" title="Simpan tab langsung ke Desktop / folder aktif (Ctrl+Shift+S)">
-              💾 <span id="saveAsLabel">Simpan ke Desktop</span>
+      <!-- Left Split Gutter -->
+      <div id="gutterLeft" class="split-gutter" role="separator" aria-orientation="vertical" title="Seret untuk ubah lebar panel kiri"></div>
+
+      <!-- CENTER PANEL: Editor Naskah Utama & Mode Baca -->
+      <section id="centerPanel" class="panel panel-center">
+        <!-- Slim Internal Editor Header -->
+        <div id="centerHeader" class="center-header">
+          <div id="centerBreadcrumb" class="breadcrumb">Proyek</div>
+
+          <div class="center-tools">
+            <button id="btnSaveAs" class="tool-btn accent-subtle" title="Simpan ke folder aktif (Ctrl+Shift+S)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 4h11l3 3v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/>
+                <path d="M8 4v5h7V4"/>
+                <path d="M8 20v-6h8v6"/>
+              </svg>
+              <span id="saveAsLabel">Simpan</span>
             </button>
-            <button id="btnRenameFile" class="tool-btn hidden" title="Ganti nama / pindah folder">✎ Rename</button>
+
+            <button id="btnRenameFile" class="mini-icon-btn hidden" title="Ganti nama / pindah folder" aria-label="Rename">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 20h9"/>
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"/>
+              </svg>
+            </button>
 
             <div class="dropdown-wrap">
-              <button id="btnTemplateMenu" class="tool-btn" title="Sisipkan template cepat">⚡ Template ▾</button>
+              <button id="btnTemplateMenu" class="tool-btn" title="Sisipkan template cepat">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="16" rx="2"/>
+                  <line x1="3" y1="10" x2="21" y2="10"/>
+                  <line x1="10" y1="10" x2="10" y2="20"/>
+                </svg>
+                <span>Template</span>
+              </button>
               <div id="templateDropdown" class="dropdown-menu hidden">
                 <button class="dropdown-item" data-template="metadata">
                   <strong>Metadata YouTube YORA</strong>
@@ -97,84 +233,124 @@
               </div>
             </div>
 
-            <button id="btnToggleFind" class="tool-btn" title="Cari & Ganti (Ctrl+F)">🔍 Cari</button>
-          </div>
+            <span class="tool-sep" aria-hidden="true"></span>
 
-          <div class="toolbar-right">
-            <div id="modeSwitch" class="mode-switch" role="group" aria-label="Mode tampilan">
-              <button class="mode-btn active" data-mode="write" title="Mode Tulis (Notepad)">Tulis</button>
-              <button class="mode-btn" data-mode="read" title="Mode Baca / Teleprompter (F9)">Baca</button>
+            <div id="pageWidthSwitch" class="width-switch" role="group" aria-label="Lebar halaman">
+              <button class="width-btn" data-width="medium" title="Lebar halaman Sedang (760px)">Sedang</button>
+              <button class="width-btn active" data-width="wide" title="Lebar halaman Luas (960px)">Luas</button>
+              <button class="width-btn" data-width="full" title="Lebar halaman Penuh (100%)">Penuh</button>
             </div>
-            <button id="btnFontMode" class="tool-btn" title="Ganti font Sans / Mono">Aa</button>
-            <button id="btnFontDown" class="tool-btn" title="Kecilkan font">A-</button>
-            <button id="btnFontUp" class="tool-btn" title="Besarkan font">A+</button>
-            <button id="btnCopyAll" class="tool-btn" title="Salin seluruh isi tab">📋 Copy</button>
-            <button id="btnExportTxt" class="tool-btn" title="Download file">⬇ Export</button>
+
+            <span class="tool-sep" aria-hidden="true"></span>
+
+            <button id="btnFontMode" class="tool-text-btn" title="Ganti font: Sans / Buku (Serif) / Mono">Aa · Sans</button>
+            <button id="btnFontDown" class="tool-text-btn" title="Kecilkan font editor">A-</button>
+            <button id="btnFontUp" class="tool-text-btn" title="Besarkan font editor">A+</button>
+
+            <span class="tool-sep" aria-hidden="true"></span>
+
+            <button id="btnCopyAll" class="mini-icon-btn" title="Salin seluruh isi tab" aria-label="Copy">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="11" height="11" rx="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+            </button>
+            <button id="btnExportTxt" class="mini-icon-btn" title="Export / Download file" aria-label="Export">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3v12"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <path d="M5 20h14"/>
+              </svg>
+            </button>
           </div>
         </div>
 
-        <!-- Find & Replace Bar -->
-        <div id="findBar" class="find-bar hidden">
-          <input id="findInput" type="text" placeholder="Cari teks..." autocomplete="off">
-          <button id="btnFindCase" class="mini-btn" title="Cocokkan huruf besar/kecil (Case Sensitive)">Aa</button>
-          <span id="findCount" class="find-count">0/0</span>
-          <button id="btnFindPrev" class="mini-btn" title="Sebelumnya (Shift+Enter)">▲</button>
-          <button id="btnFindNext" class="mini-btn" title="Berikutnya (Enter)">▼</button>
-          <input id="replaceInput" type="text" placeholder="Ganti dengan..." autocomplete="off">
-          <button id="btnReplaceOne" class="mini-btn" title="Ganti kecocokan saat ini (Enter)">Ganti</button>
-          <button id="btnReplaceAll" class="mini-btn" title="Ganti semua kecocokan">Semua</button>
-          <button id="btnCloseFind" class="mini-btn" title="Tutup (Esc)">×</button>
+        <!-- Subtle Multi-Tab Strip -->
+        <div id="tabsStrip" class="tabs-strip">
+          <div id="tabsContainer" class="tabs-container"></div>
+          <button id="btnTabsAdd" class="tabs-add-btn" title="Tab Baru (Ctrl+N)" aria-label="Tab Baru">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+          </button>
         </div>
 
         <!-- Auto BAGIAN Outline Strip -->
         <div id="outlineStrip" class="outline-strip hidden"></div>
 
-        <!-- Mode 1: Raw Notepad Editor -->
-        <div id="writeView" class="editor-view">
-          <div id="editorBackdrop" class="editor-backdrop hidden" aria-hidden="true"></div>
-          <textarea id="editor" class="editor-textarea" spellcheck="false" placeholder="Langsung ketik apa aja di sini... otomatis tersimpan walau belum dikasih nama file."></textarea>
-        </div>
-
-        <!-- Dedicated Interactive Prompt Workspace (khusus prth.txt) -->
-        <div id="promptView" class="prompt-view hidden">
-          <div class="prompt-view-head">
-            <div class="prompt-head-left">
-              <span class="prompt-head-title">⚡ Koleksi Prompt</span>
-              <span id="promptCountBadge" class="prompt-count-badge">0 prompt</span>
-              <span class="prompt-head-sub">Edit langsung di tiap kartu · otomatis tersimpan ke <code>prth.txt</code></span>
+        <!-- Editor / Read Container (relative for floating Find & Replace) -->
+        <div class="center-body">
+          <!-- Floating Find & Replace Bar -->
+          <div id="findBar" class="find-bar hidden" role="dialog" aria-label="Cari dan Ganti">
+            <div class="find-row">
+              <svg class="find-row-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="7"/>
+                <line x1="20" y1="20" x2="16.2" y2="16.2"/>
+              </svg>
+              <input id="findInput" type="text" placeholder="Cari teks..." autocomplete="off">
+              <button id="btnFindCase" class="mini-btn" title="Cocokkan huruf besar/kecil">Aa</button>
+              <span id="findCount" class="find-count">0/0</span>
+              <button id="btnFindPrev" class="mini-icon-btn" title="Sebelumnya (Shift+Enter)" aria-label="Sebelumnya">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="18 15 12 9 6 15"/>
+                </svg>
+              </button>
+              <button id="btnFindNext" class="mini-icon-btn" title="Berikutnya (Enter)" aria-label="Berikutnya">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </button>
+              <button id="btnCloseFind" class="mini-icon-btn" title="Tutup (Esc)" aria-label="Tutup">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"/>
+                  <line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+              </button>
             </div>
-            <button id="btnAddPromptCard" class="tool-btn accent-btn">＋ Tambah Prompt</button>
+            <div class="find-row">
+              <svg class="find-row-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="17 1 21 5 17 9"/>
+                <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+                <polyline points="7 23 3 19 7 15"/>
+                <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+              </svg>
+              <input id="replaceInput" type="text" placeholder="Ganti dengan..." autocomplete="off">
+              <button id="btnReplaceOne" class="mini-btn" title="Ganti kecocokan saat ini (Enter)">Ganti</button>
+              <button id="btnReplaceAll" class="mini-btn" title="Ganti semua kecocokan">Semua</button>
+            </div>
           </div>
-          <div id="promptCards" class="prompt-cards"></div>
-        </div>
 
-        <!-- Mode 3: Reading / Teleprompter Mode (Audacity-friendly) -->
-        <div id="readView" class="read-view hidden">
-          <div class="read-controls">
-            <div class="read-controls-left">
-              <button id="btnAutoScroll" class="tool-btn accent-btn">▶ Auto-Scroll (Spasi)</button>
-              <label class="slider-label">
-                Kecepatan
-                <input id="scrollSpeed" type="range" min="5" max="120" value="28">
-                <span id="scrollSpeedVal" class="speed-val">28</span>
-              </label>
-              <label class="slider-label">
-                Ukuran
-                <input id="readFontSize" type="range" min="20" max="44" value="28">
-              </label>
-            </div>
-            <div class="read-controls-right">
-              <span class="read-hint">↑/↓ geser baris · Spasi play/pause · Esc keluar</span>
-              <button id="btnExitRead" class="tool-btn">Kembali Tulis</button>
+          <!-- Edit Mode View (Document Sheet on Desk) -->
+          <div id="writeView" class="editor-view">
+            <div id="editorSheet" class="doc-sheet width-wide">
+              <div class="doc-sheet-head">
+                <div id="docSheetTitle" class="doc-sheet-title">Coretan Tanpa Judul</div>
+              </div>
+              <div class="editor-textarea-wrap">
+                <div id="editorBackdrop" class="editor-backdrop hidden" aria-hidden="true"></div>
+                <textarea id="editor" class="editor-textarea" spellcheck="false" placeholder="Langsung ketik naskah di sini... otomatis tersimpan walau belum diberi nama file."></textarea>
+              </div>
             </div>
           </div>
-          <div id="readContent" class="read-content"></div>
+
+          <!-- Clean Read Mode View (Seamless Book Page, No Auto-Scroll, No Highlight Boxes/Bars) -->
+          <div id="readView" class="read-view hidden">
+            <div class="read-page">
+              <div class="read-page-head">
+                <div id="readSheetTitle" class="read-page-title">Coretan Tanpa Judul</div>
+                <div id="readPageMeta" class="read-page-meta">0 kata · Estimasi VO ~0 dtk</div>
+              </div>
+              <div id="readContent" class="read-content"></div>
+            </div>
+          </div>
         </div>
 
-        <!-- Bottom Status Bar -->
-        <footer class="status-bar">
+        <!-- Center Panel Footer -->
+        <footer class="panel-foot center-foot">
           <div class="status-left">
-            <span id="saveStatus" class="save-status">Siap</span>
+            <span id="saveStatus" class="save-status">Tersimpan</span>
+            <span class="foot-dot" aria-hidden="true">·</span>
             <span id="filePathBadge" class="path-badge">Coretan Belum Disimpan</span>
           </div>
 
@@ -188,17 +364,58 @@
 
             <span id="selectionTag" class="selection-tag hidden">PILIHAN</span>
             <span id="statWords" class="stat-item">0 kata</span>
-            <span class="stat-sep">·</span>
+            <span class="foot-dot" aria-hidden="true">·</span>
             <span id="statPauses" class="stat-item" title="Jumlah jeda titik tiga (...)">0 jeda</span>
-            <span class="stat-sep">·</span>
-            <span id="statDuration" class="stat-item stat-duration" title="Estimasi durasi Voice Over">⏱ 0:00</span>
+            <span class="foot-dot" aria-hidden="true">·</span>
+            <span id="statDuration" class="stat-item stat-duration" title="Estimasi durasi Voice Over">Estimasi VO ~0:00</span>
 
             <button id="btnTargetMode" class="target-pill" title="Klik untuk ganti target durasi tab ini">Target: Bebas</button>
-            <button id="btnVoSettings" class="wpm-btn" title="Kalibrasi kecepatan baca (WPM) & jeda">⚙ 145 WPM</button>
+            <button id="btnVoSettings" class="wpm-btn" title="Kalibrasi kecepatan baca (WPM) &amp; jeda">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z"/>
+              </svg>
+              <span id="wpmBtnLabel">145 WPM</span>
+            </button>
           </div>
+
+          <div id="readFooterSummary" class="read-footer-summary hidden">0 kata · Estimasi VO ~0 dtk</div>
         </footer>
-      </main>
-    </div>
+      </section>
+
+      <!-- Right Split Gutter -->
+      <div id="gutterRight" class="split-gutter" role="separator" aria-orientation="vertical" title="Seret untuk ubah lebar panel kartu prompt"></div>
+
+      <!-- RIGHT PANEL: Kartu Prompt (prth.txt) -->
+      <aside id="promptPanel" class="panel panel-right">
+        <div class="panel-head">
+          <div class="panel-title-wrap">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/>
+              <polyline points="14 3 14 8 19 8"/>
+              <line x1="9" y1="13" x2="15" y2="13"/>
+              <line x1="9" y1="17" x2="13" y2="17"/>
+            </svg>
+            <span class="panel-title">Kartu Prompt</span>
+            <span id="promptSourceLabel" class="panel-sub-tag">prth.txt</span>
+          </div>
+          <button id="btnAddPromptCard" class="pill-action-btn" title="Tambah kartu prompt baru">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            <span>Tambah</span>
+          </button>
+        </div>
+
+        <div class="prompt-sub-bar">
+          <span id="promptCountBadge" class="prompt-count">0 kartu</span>
+          <button id="btnAttachPromptFile" class="text-link-btn" title="Pilih / ganti file prth.txt">Pilih file</button>
+        </div>
+
+        <div id="promptCards" class="prompt-cards"></div>
+      </aside>
+    </main>
   </div>
 
   <!-- VO Calibration Popover -->
@@ -209,7 +426,7 @@
       <strong id="valWpm">145</strong>
     </label>
     <input id="inputWpm" type="range" min="100" max="220" step="5" value="145">
-    <div class="popover-hint">Santai/Reflektif: 125–140 · Normal Yora: 145–160 · Cepat Shorts: 165–185</div>
+    <div class="popover-hint">Santai: 125–140 · Normal Yora: 145–160 · Shorts: 165–185</div>
 
     <label class="popover-row">
       <span>Bobot Jeda <code>...</code> (detik)</span>
@@ -234,23 +451,23 @@
       </div>
       <div class="modal-field">
         <label for="modalFilename">Nama File (default .txt, bisa .html / .js / dll)</label>
-        <input id="modalFilename" type="text" placeholder="contoh: Naskah.txt atau index.html" autocomplete="off">
+        <input id="modalFilename" type="text" placeholder="contoh: Naskah.txt" autocomplete="off">
       </div>
       <div class="modal-actions">
         <button id="btnModalCancel" class="tool-btn">Batal</button>
-        <button id="btnModalConfirm" class="tool-btn accent-btn">Simpan</button>
+        <button id="btnModalConfirm" class="tool-btn primary-btn">Simpan</button>
       </div>
     </div>
   </div>
 
   <!-- Drag & Drop Overlay -->
   <div id="dropOverlay" class="drop-overlay hidden">
-    <div class="drop-box">Lepas file teks/kode (<strong>.txt, .html, .js, .css, .json, .srt, dll</strong>) di sini</div>
+    <div class="drop-box">Lepas file teks atau kode (<strong>.txt, .md, .html, .js, .json, .srt</strong>) di sini</div>
   </div>
 
   <!-- Toast -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=183"></script>
+  <script src="app.js?v=204"></script>
 </body>
 </html>

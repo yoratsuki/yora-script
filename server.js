@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const { exec } = require('child_process');
 
-const APP_VERSION = '1.8.3';
+const APP_VERSION = '2.0.4';
 const PORT = 3459;
 const ROOT_DIR = __dirname;
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
@@ -21,7 +21,17 @@ const sseClients = new Set();
 let cachedConfig = null;
 const fileMetaCache = new Map();
 
+function extKey(p) {
+  const resolved = path.resolve(String(p || ''));
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
 function isProbablyBinary(buf) {
+  if (!buf || buf.length === 0) return false;
+  // Allow UTF-16LE / UTF-16BE text files with BOM
+  if (buf.length >= 2 && ((buf[0] === 0xFF && buf[1] === 0xFE) || (buf[0] === 0xFE && buf[1] === 0xFF))) {
+    return false;
+  }
   const len = Math.min(buf.length, 4096);
   for (let i = 0; i < len; i++) {
     if (buf[i] === 0) return true;
@@ -29,8 +39,26 @@ function isProbablyBinary(buf) {
   return false;
 }
 
-const TEXT_EXT_RE = /\.(txt|md|html|htm|css|scss|js|mjs|cjs|ts|tsx|jsx|json|xml|svg|csv|tsv|log|ini|cfg|conf|env|yml|yaml|toml|bat|cmd|vbs|ps1|sh|py|php|sql|srt|vtt|ass|sub)$/i;
-const HAS_EXT_RE = /\.[a-zA-Z0-9]{1,8}$/;
+function decodeTextBuffer(buf) {
+  if (!buf || buf.length === 0) return '';
+  if (buf.length >= 2 && buf[0] === 0xFF && buf[1] === 0xFE) {
+    return buf.slice(2).toString('utf16le');
+  }
+  if (buf.length >= 2 && buf[0] === 0xFE && buf[1] === 0xFF) {
+    const body = Buffer.from(buf.slice(2));
+    if (body.length % 2 === 1) body.slice(0, body.length - 1).swap16();
+    else body.swap16();
+    return body.toString('utf16le');
+  }
+  let text = buf.toString('utf8');
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  return text;
+}
+
+const TEXT_EXT_RE = /\.(txt|md|mdx|markdown|html|htm|css|scss|sass|less|js|mjs|cjs|ts|tsx|jsx|vue|svelte|astro|json|jsonc|jsonl|ndjson|xml|svg|csv|tsv|log|ini|cfg|conf|env|yml|yaml|toml|bat|cmd|vbs|ps1|sh|py|php|rb|pl|lua|go|rs|java|kt|swift|dart|c|cc|cpp|h|hpp|cs|sql|graphql|gql|prisma|srt|vtt|ass|sub|lrc|reg|properties|webmanifest|editorconfig|gitignore|gitattributes|htaccess|nfo|rss|atom|plist|tex|cue|m3u|m3u8)$/i;
+const HAS_EXT_RE = /(?:^\.[a-zA-Z0-9_-]+$|\.[a-zA-Z0-9_-]{1,16}$)/;
+const SKIP_DIRS_RE = /^(\.git|node_modules|chrome-profile|\$RECYCLE\.BIN|System Volume Information)$/i;
+const MAX_LISTED_FILES = 500;
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -110,12 +138,23 @@ function getNotesDir() {
   return dir;
 }
 
+function isDesktopRootDir(dir) {
+  const home = os.homedir();
+  const norm = p => {
+    const r = path.resolve(p).replace(/[\\/]+$/, '');
+    return process.platform === 'win32' ? r.toLowerCase() : r;
+  };
+  const target = norm(dir);
+  return target === norm(path.join(home, 'Desktop')) || target === norm(path.join(home, 'OneDrive', 'Desktop'));
+}
+
 function safeNotePath(relPath) {
-  if (typeof relPath !== 'string' || !relPath.trim()) return null;
-  const baseDir = getNotesDir();
+  if (typeof relPath !== 'string' || !relPath.trim() || relPath.includes('\0')) return null;
+  const baseDir = path.resolve(getNotesDir());
   const cleaned = relPath.replace(/\\/g, '/').replace(/^\/+/, '');
   const resolved = path.resolve(baseDir, cleaned);
-  if (!resolved.startsWith(baseDir + path.sep)) return null;
+  const rel = path.relative(baseDir, resolved);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
   return resolved;
 }
 
@@ -130,6 +169,15 @@ function sanitizeName(name) {
   return String(name || '')
     .replace(/[<>:"/\\|?*\x00-\x1F]/g, '')
     .trim();
+}
+
+function sanitizeRelFolder(folderPath) {
+  const parts = String(folderPath || '')
+    .replace(/\\/g, '/')
+    .split('/')
+    .map(seg => sanitizeName(seg))
+    .filter(seg => seg && seg !== '.' && seg !== '..');
+  return parts.join('/');
 }
 
 function sendJSON(res, status, data) {
@@ -171,10 +219,12 @@ function listAllNotes() {
   const baseDir = getNotesDir();
   const folders = [];
   const files = [];
-  const scanSubfolders = (baseDir === FALLBACK_NOTES_DIR);
+  const scanSubfolders = !isDesktopRootDir(baseDir);
+  const maxDepth = scanSubfolders ? 4 : 0;
   const seenPaths = new Set();
 
   function walk(dir, relBase, depth) {
+    if (files.length >= MAX_LISTED_FILES) return;
     let entries = [];
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -182,22 +232,26 @@ function listAllNotes() {
       return;
     }
     for (const entry of entries) {
-      if (entry.name.startsWith('.')) continue;
+      if (files.length >= MAX_LISTED_FILES) break;
       const fullPath = path.join(dir, entry.name);
       const relPath = relBase ? `${relBase}/${entry.name}` : entry.name;
       if (entry.isDirectory()) {
-        if (scanSubfolders && depth === 0 && !/^(node_modules|\$RECYCLE\.BIN)$/i.test(entry.name)) {
+        if (entry.name.startsWith('.') || SKIP_DIRS_RE.test(entry.name)) continue;
+        if (scanSubfolders && depth < maxDepth) {
           folders.push(relPath);
           walk(fullPath, relPath, depth + 1);
         }
       } else if (TEXT_EXT_RE.test(entry.name)) {
+        if (entry.name.startsWith('.') && isDesktopRootDir(baseDir)) continue;
         try {
           const stat = fs.statSync(fullPath);
-          if (stat.size > 5 * 1024 * 1024) continue;
+          if (!stat.isFile() || stat.size > 5 * 1024 * 1024) continue;
           seenPaths.add(fullPath);
           let meta = fileMetaCache.get(fullPath);
           if (!meta || meta.mtime !== stat.mtimeMs || meta.size !== stat.size) {
-            const content = fs.readFileSync(fullPath, 'utf8');
+            const buf = fs.readFileSync(fullPath);
+            if (isProbablyBinary(buf)) continue;
+            const content = decodeTextBuffer(buf);
             const words = content.trim() ? content.trim().split(/\s+/).length : 0;
             const preview = (content.split(/\r?\n/).find(l => l.trim()) || '').trim().slice(0, 90);
             meta = { mtime: stat.mtimeMs, size: stat.size, words, preview };
@@ -242,7 +296,9 @@ function searchNotes(query) {
     if (!fullPath) continue;
     let content = '';
     try {
-      content = fs.readFileSync(fullPath, 'utf8');
+      const buf = fs.readFileSync(fullPath);
+      if (isProbablyBinary(buf)) continue;
+      content = decodeTextBuffer(buf);
     } catch {
       continue;
     }
@@ -284,8 +340,26 @@ function loadSession() {
   }
 }
 
+function seedAllowedExternalFromSession() {
+  try {
+    const sess = loadSession();
+    for (const t of sess.tabs || []) {
+      if (t && t.type === 'external' && typeof t.path === 'string' && t.path.trim()) {
+        allowedExternalFiles.add(extKey(t.path));
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
+
 function saveSession(data) {
   ensureDataDirs();
+  for (const t of (data && data.tabs) || []) {
+    if (t && t.type === 'external' && typeof t.path === 'string' && t.path.trim()) {
+      allowedExternalFiles.add(extKey(t.path));
+    }
+  }
   fs.writeFileSync(SESSION_FILE, JSON.stringify(data, null, 2), 'utf8');
 }
 
@@ -359,6 +433,7 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/config' && req.method === 'GET') {
       const cfg = loadConfig();
+seedAllowedExternalFromSession();
       return sendJSON(res, 200, {
         notesDir: cfg.notesDir,
         notesLabel: path.basename(cfg.notesDir) || cfg.notesDir,
@@ -407,7 +482,7 @@ const server = http.createServer(async (req, res) => {
         '$owner.TopMost = $true',
         '$f = New-Object System.Windows.Forms.OpenFileDialog',
         '$f.Title = "Buka File di Yora Script"',
-        '$f.Filter = "Semua File (*.*)|*.*|Teks & Kode (*.txt;*.md;*.html;*.css;*.js;*.json;*.srt)|*.txt;*.md;*.html;*.css;*.js;*.json;*.srt"',
+        '$f.Filter = "Semua File (*.*)|*.*|Teks & Kode (*.txt;*.md;*.html;*.htm;*.css;*.scss;*.js;*.mjs;*.ts;*.jsx;*.tsx;*.json;*.xml;*.svg;*.yml;*.yaml;*.py;*.php;*.sql;*.bat;*.ps1;*.ini;*.log;*.srt)|*.txt;*.md;*.html;*.htm;*.css;*.scss;*.js;*.mjs;*.ts;*.jsx;*.tsx;*.json;*.xml;*.svg;*.yml;*.yaml;*.py;*.php;*.sql;*.bat;*.ps1;*.ini;*.log;*.srt"',
         '$f.Multiselect = $true',
         'if ($f.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { $f.FileNames | ForEach-Object { [Console]::Out.WriteLine($_) } }',
         '$owner.Dispose()'
@@ -436,22 +511,25 @@ const server = http.createServer(async (req, res) => {
       if (isProbablyBinary(buf)) {
         return sendJSON(res, 400, { error: 'File ini adalah file biner (bukan teks)' });
       }
-      allowedExternalFiles.add(resolved);
+      allowedExternalFiles.add(extKey(resolved));
       return sendJSON(res, 200, {
         ok: true,
         path: resolved,
         name: path.basename(resolved),
-        content: buf.toString('utf8'),
+        content: decodeTextBuffer(buf),
         mtime: stat.mtimeMs
       });
     }
 
     if (pathname === '/api/external/save' && req.method === 'POST') {
       const body = await readBody(req);
-      const resolved = path.resolve(String(body.path || '').trim());
-      if (!allowedExternalFiles.has(resolved)) {
+      const rawPath = String(body.path || '').trim();
+      if (!rawPath) return sendJSON(res, 400, { error: 'Path file kosong' });
+      const resolved = path.resolve(rawPath);
+      if (!allowedExternalFiles.has(extKey(resolved))) {
         return sendJSON(res, 403, { error: 'File belum dibuka lewat Yora Script' });
       }
+      fs.mkdirSync(path.dirname(resolved), { recursive: true });
       fs.writeFileSync(resolved, String(body.content ?? ''), 'utf8');
       const stat = fs.statSync(resolved);
       return sendJSON(res, 200, { ok: true, path: resolved, mtime: stat.mtimeMs });
@@ -471,12 +549,21 @@ const server = http.createServer(async (req, res) => {
       if (!full || !fs.existsSync(full)) {
         return sendJSON(res, 404, { error: 'File tidak ditemukan' });
       }
-      const content = fs.readFileSync(full, 'utf8');
       const stat = fs.statSync(full);
+      if (!stat.isFile()) {
+        return sendJSON(res, 400, { error: 'Path bukan file' });
+      }
+      if (stat.size > 5 * 1024 * 1024) {
+        return sendJSON(res, 400, { error: 'File terlalu besar (> 5 MB)' });
+      }
+      const buf = fs.readFileSync(full);
+      if (isProbablyBinary(buf)) {
+        return sendJSON(res, 400, { error: 'File ini adalah file biner (bukan teks)' });
+      }
       return sendJSON(res, 200, {
-        path: rel.replace(/\\/g, '/'),
+        path: rel.replace(/\\/g, '/').replace(/^\/+/, ''),
         name: path.basename(full),
-        content,
+        content: decodeTextBuffer(buf),
         mtime: stat.mtimeMs
       });
     }
@@ -488,17 +575,21 @@ const server = http.createServer(async (req, res) => {
         const cleanName = sanitizeName(body.name);
         if (!cleanName) return sendJSON(res, 400, { error: 'Nama file kosong' });
         const finalName = HAS_EXT_RE.test(cleanName) ? cleanName : `${cleanName}.txt`;
-        const cleanFolder = sanitizeName(body.folder || '');
+        const cleanFolder = sanitizeRelFolder(body.folder || '');
         rel = cleanFolder ? `${cleanFolder}/${finalName}` : finalName;
       }
       const full = safeNotePath(rel);
       if (!full) return sendJSON(res, 400, { error: 'Path tidak valid' });
+      if (fs.existsSync(full) && !fs.statSync(full).isFile()) {
+        return sendJSON(res, 400, { error: 'Path tujuan adalah folder, bukan file' });
+      }
       fs.mkdirSync(path.dirname(full), { recursive: true });
       fs.writeFileSync(full, String(body.content ?? ''), 'utf8');
       const stat = fs.statSync(full);
+      fileMetaCache.delete(full);
       return sendJSON(res, 200, {
         ok: true,
-        path: rel.replace(/\\/g, '/'),
+        path: rel.replace(/\\/g, '/').replace(/^\/+/, ''),
         name: path.basename(full),
         mtime: stat.mtimeMs
       });
@@ -506,41 +597,45 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/note/rename' && req.method === 'POST') {
       const body = await readBody(req);
-      const baseDir = getNotesDir();
+      const baseDir = path.resolve(getNotesDir());
       const oldFull = safeNotePath(body.oldPath);
-      if (!oldFull || !fs.existsSync(oldFull)) {
+      if (!oldFull || !fs.existsSync(oldFull) || !fs.statSync(oldFull).isFile()) {
         return sendJSON(res, 404, { error: 'File lama tidak ditemukan' });
       }
       const cleanName = sanitizeName(body.newName);
       if (!cleanName) return sendJSON(res, 400, { error: 'Nama baru kosong' });
       const finalName = HAS_EXT_RE.test(cleanName) ? cleanName : `${cleanName}.txt`;
       const cleanFolder = body.newFolder !== undefined
-        ? sanitizeName(body.newFolder)
-        : path.relative(baseDir, path.dirname(oldFull)).replace(/\\/g, '/');
-      const newRel = cleanFolder && cleanFolder !== '.' ? `${cleanFolder}/${finalName}` : finalName;
+        ? sanitizeRelFolder(body.newFolder)
+        : sanitizeRelFolder(path.relative(baseDir, path.dirname(oldFull)));
+      const newRel = cleanFolder ? `${cleanFolder}/${finalName}` : finalName;
       const newFull = safeNotePath(newRel);
       if (!newFull) return sendJSON(res, 400, { error: 'Path tujuan tidak valid' });
-      if (newFull !== oldFull && fs.existsSync(newFull)) {
+      const samePath = extKey(newFull) === extKey(oldFull);
+      if (!samePath && fs.existsSync(newFull)) {
         return sendJSON(res, 409, { error: 'File dengan nama itu sudah ada' });
       }
       fs.mkdirSync(path.dirname(newFull), { recursive: true });
       fs.renameSync(oldFull, newFull);
+      fileMetaCache.delete(oldFull);
+      fileMetaCache.delete(newFull);
       return sendJSON(res, 200, { ok: true, path: newRel, name: finalName });
     }
 
     if (pathname === '/api/note' && req.method === 'DELETE') {
       const rel = urlObj.searchParams.get('path');
       const full = safeNotePath(rel);
-      if (!full || !fs.existsSync(full)) {
+      if (!full || !fs.existsSync(full) || !fs.statSync(full).isFile()) {
         return sendJSON(res, 404, { error: 'File tidak ditemukan' });
       }
       fs.unlinkSync(full);
+      fileMetaCache.delete(full);
       return sendJSON(res, 200, { ok: true });
     }
 
     if (pathname === '/api/folder' && req.method === 'POST') {
       const body = await readBody(req);
-      const clean = sanitizeName(body.name);
+      const clean = sanitizeRelFolder(body.name);
       if (!clean) return sendJSON(res, 400, { error: 'Nama folder kosong' });
       const full = safeNotePath(clean);
       if (!full) return sendJSON(res, 400, { error: 'Nama folder tidak valid' });
@@ -596,6 +691,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 loadConfig();
+seedAllowedExternalFromSession();
 
 server.on('error', err => {
   if (err.code === 'EADDRINUSE') {
