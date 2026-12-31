@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const { exec } = require('child_process');
 
-const APP_VERSION = '2.0.4';
+const APP_VERSION = '2.0.5';
 const PORT = 3459;
 const ROOT_DIR = __dirname;
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');

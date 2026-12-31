@@ -1,10 +1,10 @@
 <div align="center">
 
-# ✍️ Yora Script (v2.0.4)
+# ✍️ Yora Script (v2.0.5)
 
 **Editor naskah lokal ringan (zero-dependency Node.js) bergaya Soft Matte Minimalist — Dual-Pane Split Studio dengan Document Sheet, panel Kartu Prompt (`prth.txt`), penghitung durasi Voice Over, Mode Baca 3 tema kertas, dan auto-save penuh.**
 
-![Version](https://img.shields.io/badge/version-v2.0.4-62C4F5?style=for-the-badge&labelColor=1A1D24)
+![Version](https://img.shields.io/badge/version-v2.0.5-62C4F5?style=for-the-badge&labelColor=1A1D24)
 ![Runtime](https://img.shields.io/badge/Node.js-18+-4ADE80?style=for-the-badge&logo=node.js&logoColor=white&labelColor=1A1D24)
 ![Zero Dependencies](https://img.shields.io/badge/dependencies-zero-1A1D24?style=for-the-badge)
 ![License](https://img.shields.io/badge/license-MIT-F59E0B?style=for-the-badge&labelColor=1A1D24)
@@ -118,7 +118,7 @@ yora-script/
 
 | Method | Endpoint | Fungsi |
 | :--- | :--- | :--- |
-| `GET` | `/api/ping` | Cek status server & versi (`2.0.4`) |
+| `GET` | `/api/ping` | Cek status server & versi (`2.0.5`) |
 | `GET` | `/api/events` | Stream SSE untuk membuka file di jendela yang sama |
 | `POST` | `/api/open-in-existing` | Kirim path file ke jendela Yora Script yang sedang aktif |
 | `GET` / `POST` | `/api/config` | Baca / ubah lokasi folder catatan aktif |
